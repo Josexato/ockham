@@ -44,9 +44,11 @@ Reglas:
 import runpod
 import ockham_pod
 
+
 def mi_trabajo(parametros, entradas, carpeta_de_salidas):
     # entradas: rutas de los archivos ya bajados. Escribir cada salida en carpeta_de_salidas / "<nombre>".
     return {"elegido": {...}, "porque": "...", "supuestos": [...], "alternativas": [...]}
+
 
 runpod.serverless.start({"handler": lambda evento: ockham_pod.atender(evento, mi_trabajo)})
 ```
