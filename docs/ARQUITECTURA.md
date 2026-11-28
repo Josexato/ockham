@@ -228,12 +228,14 @@ borra sus archivos, no su línea, que sólo guarda hashes.
 - JWT de 15 minutos con renovación rotativa.
 - Repositorio propio y público para el servidor, separado de Navaja.
 - Licencia AGPL 3.0: quien ofrezca una versión modificada como servicio tiene que publicar sus cambios.
+- El servicio Ockham se escribe en Python. Se evaluaron Go y Rust: Go era la alternativa técnica más ajustada y Rust
+  queda como opción para más adelante, si el servidor llega a hacer cálculo pesado propio.
 
 **Abiertas**
 
-1. En qué lenguaje se escribe el servicio Ockham (se propone Python).
-2. Cuánto se conservan las capturas y los resultados.
-3. Si el servidor manda correos (invitaciones, contraseña olvidada) o todo pasa por el administrador.
+1. Cuánto se conservan las capturas y los resultados.
+2. Con qué proveedor manda correos el servidor (invitaciones, contraseña olvidada).
+3. Si los archivos se guardan en el disco de la máquina o en un depósito de objetos compatible con S3.
 
 ## Cómo se llegó a este diseño
 
