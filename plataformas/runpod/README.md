@@ -53,6 +53,35 @@ def mi_trabajo(parametros, entradas, carpeta_de_salidas):
 runpod.serverless.start({"handler": lambda evento: ockham_pod.atender(evento, mi_trabajo)})
 ```
 
+Si el trabajo no se puede hacer por algo que el usuario puede corregir (un video que no sirve, un recorte vacío),
+lanzar `ockham_pod.Rechazo("…")`: ese texto llega a la app. Cualquier otro error queda sólo en el registro del
+servidor y la app ve un mensaje genérico.
+
+## El endpoint `video2mesh`
+
+De un video alrededor de un objeto, una malla 3D. Envuelve el programa `video2mesh` tal como viene en la imagen
+`ghcr.io/josexato/video2mesh:0.1.3`: lo llama con los parámetros de la receta y entrega `malla.glb`, `malla.ply` y
+`registro.txt` (todo lo que el programa escribió: fotogramas ubicados, nitidez, avisos).
+
+```sh
+cd plataformas/runpod
+docker build -f video2mesh/Dockerfile -t ghcr.io/josexato/video2mesh-ockham:0.1.3-1 .
+docker push ghcr.io/josexato/video2mesh-ockham:0.1.3-1
+```
+
+En Runpod: endpoint serverless con esa imagen, la credencial de registro que ya existe para GHCR, una GPU de 24 GB
+y **tiempo máximo de ejecución de al menos 60 minutos**. En el servidor:
+`sudo sh despliegue/runpod.sh endpoint video2mesh <id>`.
+
+Lo que hay que saber:
+
+- Un video típico tarda unos 25 minutos de GPU. El presupuesto por omisión (1800 s por día) alcanza para un
+  trabajo: para más, `sudo sh despliegue/habilitar.sh correo --gpu 7200`.
+- El veredicto no trae una medida de calidad, porque `video2mesh` no la entrega: remite a `registro.txt` y copia
+  los avisos del proceso entre los supuestos.
+- **Sin probar:** la imagen no se armó (es privada) y el handler no corrió en Runpod. Se probó la lógica con un
+  `video2mesh` de mentira: argumentos, salidas, avisos y errores.
+
 ## El endpoint de prueba: `eco`
 
 Baja el archivo, calcula su huella y entrega un informe. Sirve para comprobar el camino completo contra Runpod real

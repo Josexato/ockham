@@ -38,6 +38,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+
+class Rechazo(Exception):
+    """El trabajo no se pudo hacer por algo que el usuario puede entender y corregir. Su texto llega a la app."""
+
+
 Trabajo = Callable[[dict[str, Any], list[Path], Path], dict[str, Any]]
 
 
@@ -89,7 +94,12 @@ def atender(evento: dict[str, Any], trabajo: Trabajo) -> dict[str, Any]:
             destino = entradas_dir / f"{indice}-{nombre}"
             bajar(entrada["url"], destino)
             entradas.append(destino)
-        veredicto = trabajo(dict(pedido["parametros"]), entradas, salidas_dir)
+        try:
+            veredicto = trabajo(dict(pedido["parametros"]), entradas, salidas_dir)
+        except Rechazo as rechazo:
+            # Runpod da por fallido un trabajo que devuelve «error». El prefijo le dice a Ockham que este texto
+            # se le puede mostrar al usuario; cualquier otro error se queda en el registro del servidor.
+            return {"error": f"ockham: {rechazo}"[:400]}
         for salida in pedido["salidas"]:
             archivo = salidas_dir / str(salida["nombre"])
             if not archivo.is_file():

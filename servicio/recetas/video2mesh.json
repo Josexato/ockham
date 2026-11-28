@@ -1,0 +1,28 @@
+{
+  "nombre": "video2mesh",
+  "titulo": "Video a malla 3D",
+  "descripcion": "De un video dando la vuelta a un objeto quieto, una malla 3D (GLB y PLY, color por vértice, sin escala real). Tarda alrededor de 25 minutos de GPU con los valores por omisión.",
+  "adaptador": "runpod-serverless",
+  "parametros": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "fotogramas": { "type": "integer", "minimum": 20, "maximum": 200, "description": "Cuántos fotogramas del video se usan. Por omisión 80." },
+      "inicio": { "type": "number", "minimum": 0, "maximum": 3600, "description": "Segundo del video donde empezar." },
+      "fin": { "type": "number", "minimum": 0, "maximum": 3600, "description": "Segundo del video donde terminar. Sirve para dejar afuera el momento en que el objeto se movió." },
+      "calidad": { "enum": ["baja", "media", "alta", "maxima"], "description": "Por omisión media. Más calidad tarda y cuesta más." },
+      "radio": { "type": "number", "minimum": 0.1, "maximum": 3, "description": "Tamaño del recorte, como fracción de la distancia de la cámara al objeto. Por omisión 0.6." },
+      "centro": { "enum": ["mira", "cercania"], "description": "Dónde se centra el recorte. Por omisión, donde apuntan las cámaras." },
+      "sin_recorte": { "type": "boolean", "description": "No recortar alrededor del objeto." },
+      "quitar_plano": { "type": "boolean", "description": "Quitar la mesa o el piso. Conviene con objetos chicos sobre una mesa." },
+      "caras": { "type": "integer", "minimum": 10000, "maximum": 2000000, "description": "Caras de la malla final. Por omisión 300000." },
+      "camara": { "enum": ["auto", "simple_radial", "simple_pinhole", "opencv"], "description": "Modelo de cámara. Por omisión se elige solo." },
+      "mascara": { "type": "boolean", "description": "Separar el objeto del fondo. Exige un fondo uniforme." }
+    }
+  },
+  "entradas": { "minimo": 1, "maximo": 1 },
+  "salidas": ["malla.glb", "malla.ply", "registro.txt"],
+  "segundos_max": 3600,
+  "bytes_max_por_salida": 209715200,
+  "para_todos": false
+}

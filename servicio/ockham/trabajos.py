@@ -515,9 +515,10 @@ class Trabajos:
             else:
                 # El detalle de la plataforma va al registro del servidor; a la app, un texto que no revela el interior.
                 registro.warning("la plataforma falló el trabajo %s: %s", fila["id"], avance.error)
-                await self.terminar(
-                    fila, "failed", "La plataforma no pudo completar el trabajo.", None, avance.segundos_gpu
-                )
+                motivo = "La plataforma no pudo completar el trabajo."
+                if avance.error.startswith("ockham: "):  # lo escribió el propio trabajo para el usuario
+                    motivo = avance.error.removeprefix("ockham: ")[:300]
+                await self.terminar(fila, "failed", motivo, None, avance.segundos_gpu)
             return
 
     async def ciclo(self, pausa: float) -> None:

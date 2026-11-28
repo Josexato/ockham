@@ -110,7 +110,8 @@ equivocarse deja a todos fuera de la máquina.
 
 ## Lo que este despliegue no hace todavía
 
-- Con Runpod sólo está la receta de prueba `eco-gpu`. Las recetas reales (video2mesh) están por escribirse.
+- La receta `video2mesh` está escrita pero su endpoint no existe todavía en Runpod: ver
+  [`../plataformas/runpod/README.md`](../plataformas/runpod/README.md). Conviene probar antes con `eco-gpu`.
 - No manda correos: las invitaciones y el cambio de contraseña olvidada se resuelven por el administrador.
 - No hace respaldos automáticos.
 - No limita la cantidad de pedidos por minuto; contra un ataque grande, la protección es la del proveedor.

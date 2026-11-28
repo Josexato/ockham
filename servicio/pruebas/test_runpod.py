@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from ockham.adaptadores.runpod import Runpod
+from ockham.errores import Problema
 from ockham.recetas import cargar
 from ockham.trabajos import leer_veredicto
 
@@ -98,3 +99,40 @@ def test_el_pod_solo_usa_enlaces_https_y_pedidos_de_ockham(tmp_path: Path) -> No
         ockham_pod.bajar("file:///etc/passwd", tmp_path / "a")
     with pytest.raises(ValueError):
         ockham_pod.atender({"input": {"algo": 1}}, lambda p, e, s: {})
+
+
+def test_video2mesh_arma_los_argumentos_y_explica_sus_fallas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sys.path.insert(0, str(RAIZ.parent / "plataformas" / "runpod" / "video2mesh"))
+    import trabajo
+
+    receta = cargar(RAIZ / "recetas")["video2mesh"]
+    parametros = {"fin": 72, "quitar_plano": True, "calidad": "media", "mascara": False}
+    receta.comprobar(parametros, ["u/lima.mp4"])
+    with pytest.raises(Problema):
+        receta.comprobar({"formatos": "stl"}, ["u/lima.mp4"])  # lo que la receta no declara no pasa
+
+    args = trabajo.argumentos(parametros, Path("/e/lima.mp4"), Path("/s/malla"))
+    assert args[1:6] == ["/e/lima.mp4", "-o", "/s/malla", "--formatos", "glb,ply"]
+    assert "--quitar-plano" in args and "--mascara" not in args and args[args.index("--fin") + 1] == "72"
+
+    # Un video2mesh de mentira: escribe las mallas, o falla como falla el de verdad.
+    falso = tmp_path / "video2mesh"
+    falso.write_text(
+        "#!/bin/sh\n"
+        'if [ -n "$FALLA" ]; then echo "ERROR: Quedaron muy pocos puntos tras el recorte." >&2; exit 1; fi\n'
+        'mkdir -p "$3"; echo glb > "$3/malla.glb"; echo ply > "$3/malla.ply"\n'
+        'echo \'{"radio": 0.6}\' > "$3/crop.json"\n'
+        'echo "AVISO: menos de la mitad de los fotogramas"\n'
+    )
+    falso.chmod(0o755)
+    monkeypatch.setattr(trabajo, "COMANDO", str(falso))
+    salidas = tmp_path / "salidas"
+    salidas.mkdir()
+    veredicto = trabajo.video2mesh(parametros, [tmp_path / "lima.mp4"], salidas)
+    assert {p.name for p in salidas.iterdir()} == set(receta.salidas)
+    assert veredicto["elegido"]["crop"] == {"radio": 0.6}
+    assert any("menos de la mitad" in s for s in veredicto["supuestos"])
+
+    monkeypatch.setenv("FALLA", "1")
+    with pytest.raises(ockham_pod.Rechazo, match="muy pocos puntos"):
+        trabajo.video2mesh(parametros, [tmp_path / "lima.mp4"], salidas)

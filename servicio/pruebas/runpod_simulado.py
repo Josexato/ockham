@@ -38,7 +38,11 @@ def correr(id: str, evento: dict[str, Any]) -> None:
     inicio = time.monotonic()
     try:
         salida = ockham_pod.atender(evento, eco)
-        if trabajo["status"] != "CANCELLED":
+        if trabajo["status"] == "CANCELLED":
+            pass
+        elif "error" in salida:  # así trata Runpod a un handler que devuelve «error»
+            trabajo.update(status="FAILED", error=salida["error"])
+        else:
             trabajo.update(status="COMPLETED", output=salida)
     except Exception as error:
         if trabajo["status"] != "CANCELLED":
