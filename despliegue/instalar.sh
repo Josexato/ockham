@@ -128,22 +128,37 @@ rm -rf "$SB/ockham/servicio/pruebas" "$SB/ockham/servicio"/*.egg-info "$SB/ockha
 
 # ------------------------------------------------------------------ arranque
 paso "Bajando las imágenes y armando la del servicio (la primera vez tarda unos minutos)"
-(cd "$SB" && docker compose pull -q --ignore-buildable)
+# Si el registro de imágenes no responde (límite de descargas, red caída) se sigue con las imágenes que ya haya
+# en la máquina; si falta alguna, el arranque de más abajo falla y lo dice.
+(cd "$SB" && docker compose pull -q --ignore-buildable) \
+    || echo "[ockham] aviso: no se pudieron bajar las imágenes; se usan las que ya están en la máquina"
 # OCKHAM_SIN_ARMAR=1: la imagen del servicio ya se armó aparte (máquinas de desarrollo detrás de un proxy).
 [ "${OCKHAM_SIN_ARMAR:-0}" = "1" ] || (cd "$SB" && docker compose build -q ockham)
 
-paso "Arrancando la base de datos y aplicando las reglas de los datos"
-# Primero la base sola: el servicio necesita que exista su usuario antes de arrancar.
+# Aplica los archivos SQL de una carpeta. Un error detiene la instalación: un SQL a medias no puede pasar
+# inadvertido. (Los avisos informativos de PostgreSQL se silencian; los errores no.)
+aplicar_sql() {
+    CLAVE_SERVICIO="$(grep '^OCKHAM_DB_PASSWORD=' "$SB/.env" | cut -d= -f2-)"
+    for sql in "$AQUI"/sql/"$1"/*.sql; do
+        docker exec -i -e PGOPTIONS='-c client_min_messages=warning' supabase-db \
+            psql -U postgres -v ON_ERROR_STOP=1 -v clave="$CLAVE_SERVICIO" -q < "$sql" \
+            || falla "no se pudo aplicar sql/$1/$(basename "$sql"). La instalación queda a medias: corregir y volver a correr."
+        echo "  $1/$(basename "$sql")"
+    done
+}
+
+paso "Arrancando la base de datos y creando lo que el servicio necesita antes de arrancar"
+# Primero la base sola: el servicio Ockham entra con un usuario propio, que tiene que existir antes.
 (cd "$SB" && docker compose up -d --wait db)
-CLAVE_SERVICIO="$(grep '^OCKHAM_DB_PASSWORD=' "$SB/.env" | cut -d= -f2-)"
-for sql in "$AQUI"/sql/*.sql; do
-    docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -v clave="$CLAVE_SERVICIO" -q < "$sql" 2>&1 \
-        | grep -v '^NOTICE' || true
-    echo "  $(basename "$sql")"
-done
+aplicar_sql 1_solo_la_base
 
 paso "Arrancando todo"
 (cd "$SB" && docker compose up -d --wait --remove-orphans)
+
+paso "Aplicando las reglas de los archivos"
+# Estas reglas van sobre las tablas de Storage, que el propio Storage crea la primera vez que arranca: por eso
+# se aplican recién ahora, con todo arriba y sano.
+aplicar_sql 2_con_todo_arriba
 # Caddy no relee su archivo solo: si cambió, hay que pedírselo.
 docker exec ockham-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
 

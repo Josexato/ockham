@@ -63,6 +63,17 @@ done
 R="$(cod -X POST "$URL/auth/v1/signup" -H "apikey: $(leer ANON_KEY)" -H 'Content-Type: application/json' -d '{"email":"nadie@example.com","password":"una-clave-de-prueba-1"}')"
 [ "$R" = "422" ] && ok "el registro sin invitación está cerrado" || mal "el registro sin invitación respondió $R (se esperaba 422)"
 
+echo "Datos"
+sql() { docker exec supabase-db psql -U postgres -tAc "$1" 2>/dev/null | tr -d ' \r'; }
+[ "$(sql "select count(*) from storage.buckets where id = 'capturas' and not public")" = "1" ] \
+    && ok "existe el depósito privado «capturas»" || mal "falta el depósito «capturas»: nadie puede subir archivos (volver a correr instalar.sh)"
+N="$(sql "select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'ockham:%'")"
+[ "$N" = "3" ] && ok "están las 3 reglas que dejan a cada usuario sólo en su carpeta" || mal "hay ${N:-0} de las 3 reglas de acceso a los archivos"
+[ "$(sql "select count(*) from information_schema.tables where table_schema = 'ockham' and table_name in ('perfiles', 'trabajos', 'auditoria')")" = "3" ] \
+    && ok "existen las tablas del servicio Ockham" || mal "faltan tablas del servicio Ockham"
+[ "$(sql "select has_table_privilege('ockham_servicio', 'ockham.auditoria', 'UPDATE') or has_table_privilege('ockham_servicio', 'ockham.auditoria', 'DELETE')")" = "f" ] \
+    && ok "el servicio no puede cambiar ni borrar la auditoría" || mal "el servicio tiene permiso para alterar la auditoría"
+
 echo "Claves"
 if [ -f "$SB/.env" ]; then
     PERM="$(stat -c '%a' "$SB/.env")"

@@ -20,6 +20,12 @@ services:
     depends_on: !override
       db:
         condition: service_healthy
+    # La primera vez que arranca sobre una base de datos nueva, Storage crea sus tablas y tarda más de los 25 s que
+    # le da la comprobación oficial: quedaba marcado como caído y la instalación se cortaba, aunque segundos
+    # después estaba sano. Se le da margen.
+    healthcheck:
+      start_period: 120s
+      retries: 10
     environment:
       ENABLE_IMAGE_TRANSFORMATION: "false"
       # Tamaño máximo de un archivo: 2 GB (el oficial trae 50 MB; una captura con video pesa cientos de MB).

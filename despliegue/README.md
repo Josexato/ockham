@@ -4,8 +4,9 @@ Levanta un servidor Ockham en una máquina nueva. Al terminar hay usuarios por i
 de archivos grandes y el **servicio Ockham** (perfil, recetas y trabajos), todo detrás de HTTPS. Por ahora el
 servicio sólo trae una receta de prueba, que corre en el propio servidor: todavía no habla con plataformas de IA.
 
-Probado de punta a punta con Supabase autoalojado `self-hosted/v0.8.5` en una máquina de desarrollo. **Falta
-probarlo en un servidor real con dominio y certificado públicos.**
+Probado de punta a punta con Supabase autoalojado `self-hosted/v0.8.5`: en una máquina de desarrollo, instalando
+desde cero, y en un servidor real con dominio y certificado públicos (Ubuntu 24.04, 4 GB). El `cloud-init.yml`
+todavía no se probó: ese servidor se instaló corriendo `instalar.sh` a mano.
 
 ## Qué hace falta
 
@@ -65,11 +66,18 @@ El detalle y el porqué de cada uno están en [`docker-compose.ockham.yml`](dock
 - **Credencial de acceso (JWT)** de 15 minutos. Se renueva con un token que cambia en cada uso. Repetir el último
   usado se tolera (un teléfono que perdió la señal antes de guardar el nuevo); uno más viejo se rechaza.
 - **Archivos** de hasta 2 GB, en un depósito privado donde cada usuario sólo ve su carpeta
-  ([`sql/001_capturas.sql`](sql/001_capturas.sql)).
+  ([`sql/2_con_todo_arriba/capturas.sql`](sql/2_con_todo_arriba/capturas.sql)).
 - **El servicio Ockham** entra a la base de datos con un usuario propio que sólo ve su esquema, y a la auditoría
   sólo le puede agregar líneas. La imagen se arma en la propia máquina, a partir del código de este repositorio.
 - **Claves** generadas al azar en la máquina con los programas oficiales de Supabase. Están en
   `/opt/ockham/supabase/.env`, que sólo root puede leer. No están en este repositorio ni deben pegarse en un chat.
+
+## Después de instalar a mano en una máquina que ya existía
+
+El `cloud-init.yml` deja la máquina sin acceso de root por SSH. Si se instaló a mano, eso queda como estaba. Para
+cerrarlo: comprobar primero, **desde otra terminal**, que se entra con el usuario normal y que `sudo` funciona; recién
+entonces poner `PermitRootLogin no` en `/etc/ssh/sshd_config` y recargar SSH. El instalador no lo hace solo, porque
+equivocarse deja a todos fuera de la máquina.
 
 ## Mantenimiento
 
