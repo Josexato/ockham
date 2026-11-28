@@ -34,4 +34,13 @@ servicios que se usan.
 - El servicio Ockham: perfil y capacidades de cada usuario, recetas, cola de trabajos, auditoría, y la conexión con
   plataformas de IA.
 - El módulo de Ockham dentro de Navaja.
-- Elegir la licencia del proyecto.
+
+## Licencia
+
+[GNU Affero General Public License, versión 3](LICENSE) (AGPL-3.0).
+
+En corto: se puede usar, estudiar, modificar y redistribuir. Quien lo modifique y lo ofrezca como servicio en una
+red tiene que publicar sus cambios bajo la misma licencia. Así toda instalación de Ockham sigue siendo auditable.
+
+Ockham no incluye el código de Supabase: el instalador lo baja de su repositorio oficial, donde se distribuye bajo
+Apache 2.0.

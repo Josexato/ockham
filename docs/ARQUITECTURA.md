@@ -227,13 +227,13 @@ borra sus archivos, no su línea, que sólo guarda hashes.
 - Sobre Supabase autoalojado, recortado. Varios usuarios. Registro por invitación.
 - JWT de 15 minutos con renovación rotativa.
 - Repositorio propio y público para el servidor, separado de Navaja.
+- Licencia AGPL 3.0: quien ofrezca una versión modificada como servicio tiene que publicar sus cambios.
 
 **Abiertas**
 
-1. La licencia del proyecto.
-2. En qué lenguaje se escribe el servicio Ockham (se propone Python).
-3. Cuánto se conservan las capturas y los resultados.
-4. Si el servidor manda correos (invitaciones, contraseña olvidada) o todo pasa por el administrador.
+1. En qué lenguaje se escribe el servicio Ockham (se propone Python).
+2. Cuánto se conservan las capturas y los resultados.
+3. Si el servidor manda correos (invitaciones, contraseña olvidada) o todo pasa por el administrador.
 
 ## Cómo se llegó a este diseño
 
