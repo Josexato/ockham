@@ -1,0 +1,67 @@
+# Ockham sobre Supabase autoalojado: lo que cambia respecto del docker-compose.yml oficial.
+#
+# Se aplica como capa encima del archivo oficial (COMPOSE_FILE en .env), sin editarlo: así se puede actualizar
+# Supabase y ver de un vistazo qué es propio de Ockham.
+
+services:
+
+  # ---------------------------------------------------------------- lo que se apaga
+  # Ockham usa la base de datos, Auth y Storage. Lo demás no arranca: menos memoria y menos superficie expuesta.
+  # (Un servicio con un perfil que nadie activa queda definido, pero `docker compose up` no lo levanta.)
+  rest:        { profiles: ["apagado"] }   # API automática de tablas: el teléfono no consulta tablas
+  realtime:    { profiles: ["apagado"] }   # avisos en vivo
+  functions:   { profiles: ["apagado"] }   # funciones en el servidor
+  imgproxy:    { profiles: ["apagado"] }   # redimensionado de imágenes
+  supavisor:   { profiles: ["apagado"] }   # el único que publicaba Postgres (5432 y 6543) hacia afuera
+
+  # ---------------------------------------------------------------- lo que se ajusta
+  storage:
+    # El oficial espera a imgproxy, que aquí no arranca.
+    depends_on: !override
+      db:
+        condition: service_healthy
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      # Tamaño máximo de un archivo: 2 GB (el oficial trae 50 MB; una captura con video pesa cientos de MB).
+      FILE_SIZE_LIMIT: 2147483648
+
+  auth:
+    environment:
+      # Cada renovación entrega un token nuevo y anula el anterior; reusar uno viejo cierra la sesión (RFC 9700).
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      # Diez segundos de gracia: un teléfono con mala señal puede repetir el pedido de renovación.
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      GOTRUE_PASSWORD_MIN_LENGTH: "12"
+
+  # La puerta interna no publica ningún puerto: sólo Caddy llega a ella.
+  api-gw:
+    ports: !reset []
+
+  # El panel de administración no se publica en internet: sólo escucha en la propia máquina.
+  # Para usarlo:  ssh -L 3000:127.0.0.1:3000 usuario@servidor   y abrir http://localhost:3000
+  studio:
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # ---------------------------------------------------------------- lo que se agrega
+  # Único punto de entrada desde internet. Saca y renueva solo el certificado (Let's Encrypt).
+  caddy:
+    container_name: ockham-caddy
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      api-gw:
+        condition: service_healthy
+    environment:
+      PROXY_DOMAIN: ${PROXY_DOMAIN}
+    volumes:
+      - ./ockham/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

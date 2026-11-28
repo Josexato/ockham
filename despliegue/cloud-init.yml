@@ -1,0 +1,38 @@
+#cloud-config
+#
+# Arranque de una máquina nueva para Ockham (Ubuntu 24.04).
+#
+# Antes de pegarlo al crear la máquina, cambiar las DOS líneas marcadas con «CAMBIAR».
+# Aquí no va ninguna clave: se generan en la máquina. Lo único tuyo que entra es tu llave SSH pública,
+# que no es secreta.
+#
+# Todo lo que hace la instalación está en despliegue/instalar.sh, para poder leerlo y probarlo aparte.
+# El avance queda en /var/log/ockham-instalar.log
+
+package_update: true
+package_upgrade: true
+packages:
+  - git
+
+users:
+  - name: ockham
+    groups: sudo
+    shell: /bin/bash
+    # Sin contraseña: se entra sólo con la llave, y por eso sudo tampoco la pide.
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      # CAMBIAR: reemplazar la línea de abajo por la llave pública completa (empieza con ssh-ed25519 o ssh-rsa)
+      - "ssh-ed25519 REEMPLAZAR-POR-TU-LLAVE-PUBLICA"
+
+ssh_pwauth: false
+disable_root: true
+
+write_files:
+  - path: /etc/ockham/dominio
+    permissions: "0644"
+    # CAMBIAR: el dominio que ya apunta a esta máquina
+    content: ockham.ejemplo.com
+
+runcmd:
+  - git clone --depth 1 https://github.com/Josexato/ockham /opt/ockham/repo
+  - sh /opt/ockham/repo/despliegue/instalar.sh "$(tr -d ' \n' < /etc/ockham/dominio)" > /var/log/ockham-instalar.log 2>&1

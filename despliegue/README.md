@@ -1,0 +1,88 @@
+# Desplegar Ockham
+
+Levanta un servidor Ockham en una máquina nueva. Al terminar hay usuarios por invitación, sesiones con JWT y subida
+de archivos grandes, todo detrás de HTTPS. El **servicio Ockham** (recetas, cola de trabajos, plataformas de IA)
+todavía no existe: esto es la base sobre la que se va a montar.
+
+Probado de punta a punta con Supabase autoalojado `self-hosted/v0.8.5` en una máquina de desarrollo. **Falta
+probarlo en un servidor real con dominio y certificado públicos.**
+
+## Qué hace falta
+
+- Una máquina virtual con **Ubuntu 24.04**, 2 núcleos y **4 GB de memoria**. En la prueba, los siete contenedores
+  usaron unos 650 MB en reposo; los 4 GB dejan margen para la base de datos y para el servicio Ockham.
+- Un dominio (o subdominio) que puedas apuntar a la máquina.
+- Tu llave SSH **pública**.
+
+## Pasos
+
+1. **Crear la máquina** en el proveedor, con Ubuntu 24.04. En el campo de *user data* o *cloud-init* pegar
+   [`cloud-init.yml`](cloud-init.yml) después de cambiar las dos líneas marcadas con `CAMBIAR`: tu llave pública y
+   el dominio.
+2. **Apuntar el dominio** a la dirección de la máquina (un registro `A`). Caddy pide el certificado al arrancar y
+   reintenta solo, así que no importa si el dominio tarda unos minutos en propagarse.
+3. **Poner un firewall del proveedor** que sólo deje entrar los puertos 22, 80 y 443. Es la barrera que cuenta:
+   Docker publica sus puertos saltándose el firewall `ufw` de la máquina.
+4. **Esperar** unos cinco a diez minutos y entrar: `ssh ockham@TU-DOMINIO`. El avance está en
+   `/var/log/ockham-instalar.log`.
+5. **Comprobar:**
+   ```sh
+   sudo sh /opt/ockham/repo/despliegue/verificar.sh TU-DOMINIO
+   sudo sh /opt/ockham/repo/despliegue/probar.sh TU-DOMINIO
+   ```
+   La primera sólo mira. La segunda hace lo que hará un teléfono (invitación, contraseña, entrar, renovar la
+   sesión, subir un archivo por partes y bajarlo) con un usuario de prueba que borra al terminar.
+6. **Invitar al primer usuario:**
+   ```sh
+   sudo sh /opt/ockham/repo/despliegue/invitar.sh correo@ejemplo.com
+   ```
+   Imprime un código de un solo uso. No se manda ningún correo: hay que hacérselo llegar a la persona.
+
+Sin cloud-init también se puede: en una máquina Ubuntu 24.04 ya creada, como root,
+`git clone https://github.com/Josexato/ockham /opt/ockham/repo` y `sh /opt/ockham/repo/despliegue/instalar.sh TU-DOMINIO`.
+
+## Qué queda corriendo
+
+| Contenedor | Qué hace | Se ve desde internet |
+|---|---|---|
+| `ockham-caddy` | Única entrada. HTTPS con certificado que se renueva solo. | Sí: puertos 80 y 443 |
+| `supabase-envoy` | Puerta interna que reparte los pedidos. | No |
+| `supabase-auth` | Usuarios, invitaciones, JWT y renovación. | Sólo `/auth/v1/*`, a través de Caddy |
+| `supabase-storage` | Archivos, con subida reanudable. | Sólo `/storage/v1/*`, a través de Caddy |
+| `supabase-db` | PostgreSQL. | No |
+| `supabase-studio`, `supabase-meta` | Panel para ver usuarios y tablas. | No: sólo en `127.0.0.1:3000` |
+
+Apagados respecto del Supabase completo: la API automática de tablas, los avisos en vivo, las funciones, el
+redimensionado de imágenes y el concentrador de conexiones (que era el que publicaba PostgreSQL hacia afuera).
+El detalle y el porqué de cada uno están en [`docker-compose.ockham.yml`](docker-compose.ockham.yml).
+
+## Cómo quedó configurado
+
+- **Registro cerrado.** Nadie puede crearse una cuenta; sólo entra quien recibió una invitación.
+- **Contraseñas** de 12 caracteres o más.
+- **Credencial de acceso (JWT)** de 15 minutos. Se renueva con un token que cambia en cada uso; repetir el último
+  se tolera 10 segundos (un teléfono con mala señal), y usar uno más viejo se rechaza.
+- **Archivos** de hasta 2 GB, en un depósito privado donde cada usuario sólo ve su carpeta
+  ([`sql/001_capturas.sql`](sql/001_capturas.sql)).
+- **Claves** generadas al azar en la máquina con los programas oficiales de Supabase. Están en
+  `/opt/ockham/supabase/.env`, que sólo root puede leer. No están en este repositorio ni deben pegarse en un chat.
+
+## Mantenimiento
+
+- **Panel de administración:** desde tu computadora, `ssh -L 3000:127.0.0.1:3000 ockham@TU-DOMINIO`, y abrir
+  `http://localhost:3000`.
+- **Respaldo:** copiar fuera de la máquina `/opt/ockham/supabase/.env` y `/opt/ockham/supabase/volumes`. Sin el
+  `.env` los datos no se pueden recuperar.
+- **Volver a aplicar la configuración** (después de un `git pull` en `/opt/ockham/repo`): correr otra vez
+  `instalar.sh`. No regenera las claves.
+- **Actualizar Supabase:** es una decisión, no un automatismo. Leer el `CHANGELOG.md` de la versión nueva, cambiar
+  `SUPABASE_REF` en `instalar.sh`, probar en una máquina aparte con `probar.sh` y recién entonces usar el
+  `update.sh` de Supabase en el servidor.
+- **Parar o arrancar:** `cd /opt/ockham/supabase && sudo sh run.sh stop` (o `start`).
+
+## Lo que este despliegue no hace todavía
+
+- No incluye el servicio Ockham: no hay recetas, trabajos ni conexión con plataformas de IA.
+- No manda correos: las invitaciones y el cambio de contraseña olvidada se resuelven por el administrador.
+- No hace respaldos automáticos.
+- No limita la cantidad de pedidos por minuto; contra un ataque grande, la protección es la del proveedor.

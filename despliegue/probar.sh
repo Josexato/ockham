@@ -1,0 +1,166 @@
+#!/bin/sh
+#
+# Prueba de punta a punta: hace por fuera, contra el dominio público, lo mismo que hará un teléfono.
+# Crea un usuario de prueba, lo usa y lo borra al terminar.
+#
+# Uso (como root, en el servidor):
+#   sh despliegue/probar.sh ockham.ejemplo.com
+#
+# Comprueba: invitación, elegir contraseña, entrar, renovar la sesión, que un token de renovación viejo deje de
+# servir, subir un archivo por partes y bajarlo idéntico, y que nadie pueda tocar la carpeta de otro.
+
+set -eu
+
+DOMINIO="${1:-}"
+SB="${OCKHAM_DIR:-/opt/ockham}/supabase"
+[ -n "$DOMINIO" ] || { echo "Uso: sh probar.sh ockham.ejemplo.com" >&2; exit 1; }
+[ -r "$SB/.env" ] || { echo "No puedo leer $SB/.env" >&2; exit 1; }
+
+# OCKHAM_INSEGURO=1 acepta un certificado no público: sólo para probar en una máquina de desarrollo.
+CURL="curl -sS --max-time 60"
+if [ "${OCKHAM_INSEGURO:-0}" = "1" ]; then
+    CURL="$CURL -k"
+    export no_proxy="$DOMINIO" NO_PROXY="$DOMINIO"
+fi
+URL="https://$DOMINIO"
+
+leer() { grep "^$1=" "$SB/.env" | head -n1 | cut -d= -f2-; }
+campo() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" | head -n1; }
+ANON="$(leer ANON_KEY)"
+ADMIN="$(leer SERVICE_ROLE_KEY)"
+
+BIEN=0
+MAL=0
+ok() { BIEN=$((BIEN + 1)); printf '  bien  %s\n' "$1"; }
+mal() { MAL=$((MAL + 1)); printf '  MAL   %s\n' "$1"; }
+# comprobar "descripción" valor_obtenido valor_esperado
+comprobar() { if [ "$2" = "$3" ]; then ok "$1"; else mal "$1 (salió $2, se esperaba $3)"; fi; }
+
+CORREO="prueba-$(date +%s)@example.com"
+CLAVE="$(openssl rand -hex 12)"
+TMP="$(mktemp -d)"
+USUARIO=""
+
+limpiar() {
+    if [ -n "$USUARIO" ]; then
+        docker exec supabase-db psql -U postgres -q -c "delete from auth.users where id = '$USUARIO'" >/dev/null 2>&1 \
+            || echo "  (no se pudo borrar el usuario de prueba $USUARIO: borrarlo desde el panel)"
+    fi
+    rm -rf "$TMP"
+}
+trap limpiar EXIT
+
+echo "Probando $URL con el usuario $CORREO"
+
+# ------------------------------------------------------------------ 1. registro cerrado
+R="$($CURL -o /dev/null -w '%{http_code}' -X POST "$URL/auth/v1/signup" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"email\":\"$CORREO\",\"password\":\"$CLAVE\"}")"
+comprobar "nadie puede registrarse sin invitación" "$R" "422"
+
+# ------------------------------------------------------------------ 2. invitación
+CODIGO="$(OCKHAM_DIR="$(dirname "$SB")" sh "$(dirname "$0")/invitar.sh" "$CORREO" | sed -n 's/^ *Código: //p')"
+if [ -n "$CODIGO" ]; then ok "se crea una invitación"; else mal "no salió el código de invitación"; exit 1; fi
+
+R="$($CURL -X POST "$URL/auth/v1/verify" -H "apikey: $ANON" -H 'Content-Type: application/json' \
+     -d "{\"type\":\"invite\",\"email\":\"$CORREO\",\"token\":\"$CODIGO\"}")"
+ACCESO="$(printf '%s' "$R" | campo access_token)"
+USUARIO="$(printf '%s' "$R" | sed -n 's/.*"user":{"id":"\([^"]*\)".*/\1/p')"
+if [ -n "$ACCESO" ] && [ -n "$USUARIO" ]; then ok "el código de invitación abre una sesión"; else mal "el código no abrió sesión: $R"; exit 1; fi
+
+R="$($CURL -o /dev/null -w '%{http_code}' -X POST "$URL/auth/v1/verify" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"type\":\"invite\",\"email\":\"$CORREO\",\"token\":\"$CODIGO\"}")"
+if [ "$R" != "200" ]; then ok "el código no sirve dos veces"; else mal "el código de invitación se pudo usar dos veces"; fi
+
+R="$($CURL -o /dev/null -w '%{http_code}' -X PUT "$URL/auth/v1/user" -H "apikey: $ANON" \
+     -H "Authorization: Bearer $ACCESO" -H 'Content-Type: application/json' -d "{\"password\":\"$CLAVE\"}")"
+comprobar "el invitado elige su contraseña" "$R" "200"
+
+# ------------------------------------------------------------------ 3. entrar y renovar
+R="$($CURL -X POST "$URL/auth/v1/token?grant_type=password" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"email\":\"$CORREO\",\"password\":\"$CLAVE\"}")"
+ACCESO="$(printf '%s' "$R" | campo access_token)"
+RENOVAR="$(printf '%s' "$R" | campo refresh_token)"
+DURA="$(printf '%s' "$R" | sed -n 's/.*"expires_in":\([0-9]*\).*/\1/p')"
+if [ -n "$ACCESO" ] && [ -n "$RENOVAR" ]; then ok "entra con correo y contraseña"; else mal "no pudo entrar: $R"; exit 1; fi
+comprobar "el credencial de acceso dura 15 minutos" "$DURA" "900"
+
+R="$($CURL -o /dev/null -w '%{http_code}' -X POST "$URL/auth/v1/token?grant_type=password" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"email\":\"$CORREO\",\"password\":\"equivocada-$CLAVE\"}")"
+comprobar "una contraseña equivocada no entra" "$R" "400"
+
+R="$($CURL -X POST "$URL/auth/v1/token?grant_type=refresh_token" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$RENOVAR\"}")"
+NUEVO="$(printf '%s' "$R" | campo refresh_token)"
+ACCESO2="$(printf '%s' "$R" | campo access_token)"
+if [ -n "$NUEVO" ] && [ "$NUEVO" != "$RENOVAR" ]; then ok "renovar entrega un token de renovación nuevo"; else mal "renovar no rotó el token: $R"; fi
+[ -n "$ACCESO2" ] && ACCESO="$ACCESO2"
+
+# Auth tolera que se repita el último token usado (un teléfono al que se le cortó la señal antes de guardar el
+# nuevo). Lo que no tolera es uno más viejo: por eso se renueva una vez más antes de probar el primero.
+R="$($CURL -X POST "$URL/auth/v1/token?grant_type=refresh_token" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$NUEVO\"}")"
+TERCERO="$(printf '%s' "$R" | campo refresh_token)"
+if [ -n "$TERCERO" ] && [ "$TERCERO" != "$NUEVO" ]; then ok "renovar otra vez vuelve a rotar"; else mal "la segunda renovación falló: $R"; fi
+echo "  ...   esperando 12 s (un token usado tiene 10 s de gracia)"
+sleep 12
+R="$($CURL -o /dev/null -w '%{http_code}' -X POST "$URL/auth/v1/token?grant_type=refresh_token" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$RENOVAR\"}")"
+if [ "$R" != "200" ]; then ok "un token de renovación de dos vueltas atrás deja de servir"; else mal "un token de renovación de dos vueltas atrás siguió sirviendo"; fi
+
+# Reusar un token viejo se toma como robo y cierra la sesión entera: hay que volver a entrar.
+R="$($CURL -X POST "$URL/auth/v1/token?grant_type=password" -H "apikey: $ANON" \
+     -H 'Content-Type: application/json' -d "{\"email\":\"$CORREO\",\"password\":\"$CLAVE\"}")"
+ACCESO="$(printf '%s' "$R" | campo access_token)"
+
+# ------------------------------------------------------------------ 4. subir por partes y bajar
+head -c 8388608 /dev/urandom > "$TMP/captura.bin"   # 8 MB: una parte de 6 MB y otra de 2 MB
+HASH="$(sha256sum "$TMP/captura.bin" | cut -d' ' -f1)"
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+META="bucketName $(b64 capturas),objectName $(b64 "$USUARIO/captura.bin"),contentType $(b64 application/octet-stream)"
+
+$CURL -D "$TMP/cab" -o /dev/null -X POST "$URL/storage/v1/upload/resumable" -H "apikey: $ANON" \
+    -H "Authorization: Bearer $ACCESO" -H 'Tus-Resumable: 1.0.0' -H 'Upload-Length: 8388608' \
+    -H "Upload-Metadata: $META"
+DONDE="$(tr -d '\r' < "$TMP/cab" | sed -n 's/^[Ll]ocation: //p' | head -n1)"
+if [ -n "$DONDE" ]; then ok "Storage acepta empezar una subida reanudable"; else mal "no se pudo empezar la subida: $(head -n1 "$TMP/cab")"; fi
+
+if [ -n "$DONDE" ]; then
+    case "$DONDE" in http*) ;; *) DONDE="$URL$DONDE" ;; esac
+    head -c 6291456 "$TMP/captura.bin" > "$TMP/parte1"
+    tail -c 2097152 "$TMP/captura.bin" > "$TMP/parte2"
+    R="$($CURL -o /dev/null -w '%{http_code}' -X PATCH "$DONDE" -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO" \
+         -H 'Tus-Resumable: 1.0.0' -H 'Upload-Offset: 0' -H 'Content-Type: application/offset+octet-stream' \
+         --data-binary "@$TMP/parte1")"
+    comprobar "sube la primera parte (6 MB)" "$R" "204"
+    # Lo que haría un teléfono al que se le cortó la señal: preguntar hasta dónde llegó.
+    $CURL -I -o "$TMP/cab2" "$DONDE" -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO" -H 'Tus-Resumable: 1.0.0' || true
+    LLEVA="$(tr -d '\r' < "$TMP/cab2" | sed -n 's/^[Uu]pload-[Oo]ffset: //p' | head -n1)"
+    comprobar "el servidor recuerda hasta dónde llegó la subida" "$LLEVA" "6291456"
+    R="$($CURL -o /dev/null -w '%{http_code}' -X PATCH "$DONDE" -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO" \
+         -H 'Tus-Resumable: 1.0.0' -H 'Upload-Offset: 6291456' -H 'Content-Type: application/offset+octet-stream' \
+         --data-binary "@$TMP/parte2")"
+    comprobar "sube la segunda parte y cierra el archivo" "$R" "204"
+
+    $CURL -o "$TMP/bajada.bin" "$URL/storage/v1/object/authenticated/capturas/$USUARIO/captura.bin" \
+        -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO"
+    comprobar "lo que se baja es idéntico a lo que se subió" "$(sha256sum "$TMP/bajada.bin" | cut -d' ' -f1)" "$HASH"
+fi
+
+# ------------------------------------------------------------------ 5. cada quien en su carpeta
+R="$($CURL -o /dev/null -w '%{http_code}' "$URL/storage/v1/object/authenticated/capturas/$USUARIO/captura.bin" \
+     -H "apikey: $ANON" -H "Authorization: Bearer $ANON")"
+if [ "$R" != "200" ]; then ok "sin sesión no se puede bajar el archivo"; else mal "el archivo se pudo bajar sin sesión"; fi
+
+AJENA="00000000-0000-0000-0000-000000000000"
+META2="bucketName $(b64 capturas),objectName $(b64 "$AJENA/intruso.bin"),contentType $(b64 application/octet-stream)"
+R="$($CURL -o /dev/null -w '%{http_code}' -X POST "$URL/storage/v1/upload/resumable" -H "apikey: $ANON" \
+     -H "Authorization: Bearer $ACCESO" -H 'Tus-Resumable: 1.0.0' -H 'Upload-Length: 10' -H "Upload-Metadata: $META2")"
+if [ "$R" != "201" ]; then ok "no se puede subir a la carpeta de otro usuario"; else mal "se pudo subir a una carpeta ajena"; fi
+
+R="$($CURL -o /dev/null -w '%{http_code}' -X DELETE "$URL/storage/v1/object/capturas/$USUARIO/captura.bin" \
+     -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO")"
+comprobar "el usuario borra su propio archivo" "$R" "200"
+
+echo
+echo "Resultado: $BIEN bien, $MAL mal"
+[ "$MAL" = "0" ]
