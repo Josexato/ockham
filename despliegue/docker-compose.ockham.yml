@@ -62,6 +62,8 @@ services:
       OCKHAM_EMISOR: ${API_EXTERNAL_URL}
       OCKHAM_STORAGE_URL: http://storage:5000
       OCKHAM_STORAGE_LLAVE: ${SERVICE_ROLE_KEY}
+      # La llave pública que usan las apps (no es un secreto): el servicio se la entrega a quien pregunte.
+      OCKHAM_LLAVE_APP: ${ANON_KEY}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ockham/v1/salud', timeout=3)"]
       interval: 10s

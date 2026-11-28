@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from . import PROTOCOLO, VERSION
 from .adaptadores import Adaptador
 from .adaptadores.local import Local
-from .archivos import Storage
+from .archivos import DEPOSITO, Storage
 from .config import Config
 from .errores import Problema, responder_problema
 from .identidad import Usuario, Verificador
@@ -101,9 +101,19 @@ ConUsuario = Annotated[Usuario, Depends(usuario_de)]
 def rutas() -> APIRouter:
     r = APIRouter(prefix=PREFIJO)
 
-    @r.get("/salud", summary="Si el servicio está vivo y qué protocolo habla. No pide credencial.")
-    async def salud() -> dict[str, Any]:
-        return {"servicio": "ockham", "version": VERSION, "protocolo": PROTOCOLO}
+    @r.get(
+        "/salud",
+        summary="Si el servicio está vivo, qué protocolo habla y la llave pública de la app. No pide credencial.",
+    )
+    async def salud(estado: ConEstado) -> dict[str, Any]:
+        # Con la dirección del servidor alcanza: de aquí la app saca la llave «apikey» para hablar con Auth y Storage.
+        return {
+            "servicio": "ockham",
+            "version": VERSION,
+            "protocolo": PROTOCOLO,
+            "llave_app": estado.config.llave_app,
+            "deposito": DEPOSITO,
+        }
 
     @r.get("/perfil", summary="Quién eres para este servidor y qué puedes hacer.")
     async def ver_perfil(estado: ConEstado, usuario: ConUsuario) -> dict[str, Any]:

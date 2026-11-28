@@ -163,6 +163,7 @@ if [ "$R" != "201" ]; then ok "no se puede subir a la carpeta de otro usuario"; 
 OCK="$URL/ockham/v1"
 R="$($CURL "$OCK/salud")"
 if printf '%s' "$R" | grep -q '"protocolo":1'; then ok "el servicio Ockham responde y habla el protocolo 1"; else mal "el servicio no responde: $R"; fi
+if [ "$(printf '%s' "$R" | campo llave_app)" = "$ANON" ]; then ok "el servicio entrega la llave pública que necesita la app"; else mal "el servicio no entrega la llave de la app"; fi
 
 R="$($CURL -o /dev/null -w '%{http_code}' "$OCK/perfil")"
 comprobar "sin credencial no hay perfil" "$R" "401"

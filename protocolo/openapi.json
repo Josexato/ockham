@@ -205,7 +205,7 @@
       "description": "Successful Response"
      }
     },
-    "summary": "Si el servicio está vivo y qué protocolo habla. No pide credencial."
+    "summary": "Si el servicio está vivo, qué protocolo habla y la llave pública de la app. No pide credencial."
    }
   },
   "/ockham/v1/trabajos": {

@@ -18,6 +18,9 @@ class Config:
     # Storage, por dentro de la red de Docker, y la llave de servicio para leer y escribir archivos.
     storage_url: str
     storage_llave: str
+    # La llave pública que la app manda a Auth y a Storage en la cabecera «apikey». No es un secreto: identifica a la
+    # app, no a un usuario, y sin sesión no da acceso a nada.
+    llave_app: str
     carpeta_recetas: Path
     # Cada cuántos segundos el servicio mira si hay trabajos esperando.
     pausa_cola: float = 1.0
@@ -36,6 +39,7 @@ class Config:
             emisor=pedir("OCKHAM_EMISOR"),
             storage_url=os.environ.get("OCKHAM_STORAGE_URL", "http://storage:5000"),
             storage_llave=pedir("OCKHAM_STORAGE_LLAVE"),
+            llave_app=pedir("OCKHAM_LLAVE_APP"),
             carpeta_recetas=Path(os.environ.get("OCKHAM_RECETAS", "/recetas")),
             pausa_cola=float(os.environ.get("OCKHAM_PAUSA_COLA", "1.0")),
         )

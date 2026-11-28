@@ -1,6 +1,16 @@
 # Lo único que Ockham publica en internet. Todo lo que no esté en esta lista responde 404.
 # Límite del cuerpo de un pedido al servicio: 1 MB (los archivos van por Storage, no por aquí).
 {$PROXY_DOMAIN} {
+    # La subida reanudable (protocolo tus) manda cada parte con el método PATCH. El cliente HTTP de Android no puede
+    # usar PATCH, así que la app manda POST con la cabecera X-HTTP-Method-Override, como prevé el protocolo, y aquí
+    # se convierte. Sólo vale para esa ruta.
+    @parte_de_subida {
+        path /storage/v1/upload/resumable/*
+        method POST
+        header X-HTTP-Method-Override PATCH
+    }
+    method @parte_de_subida PATCH
+
     # Usuarios y sesiones (Auth) y archivos (Storage), a través de la puerta interna.
     @api path /auth/v1/* /storage/v1/*
     handle @api {
