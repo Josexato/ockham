@@ -90,6 +90,8 @@ equivocarse deja a todos fuera de la máquina.
 - **Actualizar Supabase:** es una decisión, no un automatismo. Leer el `CHANGELOG.md` de la versión nueva, cambiar
   `SUPABASE_REF` en `instalar.sh`, probar en una máquina aparte con `probar.sh` y recién entonces usar el
   `update.sh` de Supabase en el servidor.
+- **Después de reiniciar la máquina** los contenedores vuelven solos y tardan alrededor de un minuto en quedar
+  sanos. `verificar.sh` los espera hasta dos minutos antes de juzgar.
 - **Parar o arrancar:** `cd /opt/ockham/supabase && sudo sh run.sh stop` (o `start`).
 
 ## Lo que este despliegue no hace todavía

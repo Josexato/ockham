@@ -25,6 +25,15 @@ ok() { BIEN=$((BIEN + 1)); printf '  bien  %s\n' "$1"; }
 mal() { MAL=$((MAL + 1)); printf '  MAL   %s\n' "$1"; }
 leer() { grep "^$1=" "$SB/.env" 2>/dev/null | head -n1 | cut -d= -f2-; }
 
+# Recién arrancada la máquina, los contenedores tardan alrededor de un minuto en quedar sanos. Se les da hasta dos
+# minutos antes de juzgar, para no dar por caído lo que todavía está arrancando.
+ESPERA=0
+while [ "$ESPERA" -lt 120 ] && docker ps --format '{{.Status}}' 2>/dev/null | grep -q 'health: starting'; do
+    [ "$ESPERA" = "0" ] && echo "Hay contenedores arrancando todavía; espero a que terminen (hasta 2 minutos)…"
+    sleep 3
+    ESPERA=$((ESPERA + 3))
+done
+
 echo "Contenedores"
 for c in supabase-db supabase-auth supabase-storage supabase-envoy ockham-servicio ockham-caddy; do
     estado="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c" 2>/dev/null || echo "no existe")"
