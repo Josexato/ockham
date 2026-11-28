@@ -60,8 +60,8 @@ El detalle y el porqué de cada uno están en [`docker-compose.ockham.yml`](dock
 
 - **Registro cerrado.** Nadie puede crearse una cuenta; sólo entra quien recibió una invitación.
 - **Contraseñas** de 12 caracteres o más.
-- **Credencial de acceso (JWT)** de 15 minutos. Se renueva con un token que cambia en cada uso; repetir el último
-  se tolera 10 segundos (un teléfono con mala señal), y usar uno más viejo se rechaza.
+- **Credencial de acceso (JWT)** de 15 minutos. Se renueva con un token que cambia en cada uso. Repetir el último
+  usado se tolera (un teléfono que perdió la señal antes de guardar el nuevo); uno más viejo se rechaza.
 - **Archivos** de hasta 2 GB, en un depósito privado donde cada usuario sólo ve su carpeta
   ([`sql/001_capturas.sql`](sql/001_capturas.sql)).
 - **Claves** generadas al azar en la máquina con los programas oficiales de Supabase. Están en
