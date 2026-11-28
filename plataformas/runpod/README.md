@@ -87,6 +87,12 @@ Lo que hay que saber:
 Baja el archivo, calcula su huella y entrega un informe. Sirve para comprobar el camino completo contra Runpod real
 antes de gastar en un trabajo caro. No necesita GPU.
 
+La imagen se arma y se publica sola desde GitHub: **Actions → «Imagen para Runpod» → Run workflow**, con
+`endpoint: eco`. Queda en `ghcr.io/<dueño>/ockham-eco:<etiqueta>`. El mismo flujo sirve para `video2mesh`, si el
+paquete de su imagen base le da acceso a este repositorio.
+
+A mano, con Docker:
+
 ```sh
 cd plataformas/runpod
 docker build -f eco/Dockerfile -t USUARIO/ockham-eco:1 .

@@ -1,0 +1,68 @@
+# Arma y publica en GHCR la imagen de un endpoint de Runpod.
+#
+# Se lanza a mano: Actions → «Imagen para Runpod» → Run workflow. No corre sola: la etiqueta de una imagen
+# publicada no debe cambiar de contenido sin que alguien lo decida.
+#
+# Publica  ghcr.io/<dueño>/ockham-<endpoint>:<etiqueta>
+name: Imagen para Runpod
+
+on:
+  workflow_dispatch:
+    inputs:
+      endpoint:
+        description: Qué endpoint armar
+        type: choice
+        options: [eco, video2mesh]
+        default: eco
+      etiqueta:
+        description: Etiqueta de la imagen (usar una nueva cada vez; no pisar una publicada)
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nombre de la imagen
+        id: nombre
+        env:
+          ENDPOINT: ${{ inputs.endpoint }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          case "$ETIQUETA" in ""|*[!A-Za-z0-9._-]*) echo "Etiqueta no válida" >&2; exit 1 ;; esac
+          DUENO="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "imagen=ghcr.io/$DUENO/ockham-$ENDPOINT:$ETIQUETA" >> "$GITHUB_OUTPUT"
+
+      # video2mesh parte de una imagen privada: para bajarla, ese paquete tiene que darle acceso a este
+      # repositorio (en GitHub: el paquete → Package settings → Manage Actions access → agregar «ockham»).
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: plataformas/runpod
+          file: plataformas/runpod/${{ inputs.endpoint }}/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.nombre.outputs.imagen }}
+
+      - name: Resumen
+        env:
+          IMAGEN: ${{ steps.nombre.outputs.imagen }}
+        run: |
+          {
+            echo "Imagen publicada: \`$IMAGEN\`"
+            echo
+            echo "Siguiente paso: crear en Runpod un endpoint serverless con esa imagen."
+            echo "Si el paquete quedó privado, hacerlo público en GitHub (Packages → el paquete → Package settings)"
+            echo "o darle a Runpod una credencial de registro."
+          } >> "$GITHUB_STEP_SUMMARY"
