@@ -7,7 +7,8 @@
 #   sh despliegue/probar.sh ockham.ejemplo.com
 #
 # Comprueba: invitación, elegir contraseña, entrar, renovar la sesión, que un token de renovación viejo deje de
-# servir, subir un archivo por partes y bajarlo idéntico, y que nadie pueda tocar la carpeta de otro.
+# servir, subir un archivo por partes y bajarlo idéntico, que nadie pueda tocar la carpeta de otro, y el servicio
+# Ockham: perfil, pedir un trabajo, seguirlo hasta que termina y bajar su resultado.
 
 set -eu
 
@@ -43,6 +44,7 @@ USUARIO=""
 
 limpiar() {
     if [ -n "$USUARIO" ]; then
+        docker exec supabase-db psql -U postgres -q -c "delete from ockham.trabajos where usuario = '$USUARIO'; delete from ockham.perfiles where usuario = '$USUARIO'" >/dev/null 2>&1 || true
         docker exec supabase-db psql -U postgres -q -c "delete from auth.users where id = '$USUARIO'" >/dev/null 2>&1 \
             || echo "  (no se pudo borrar el usuario de prueba $USUARIO: borrarlo desde el panel)"
     fi
@@ -156,6 +158,71 @@ META2="bucketName $(b64 capturas),objectName $(b64 "$AJENA/intruso.bin"),content
 R="$($CURL -o /dev/null -w '%{http_code}' -X POST "$URL/storage/v1/upload/resumable" -H "apikey: $ANON" \
      -H "Authorization: Bearer $ACCESO" -H 'Tus-Resumable: 1.0.0' -H 'Upload-Length: 10' -H "Upload-Metadata: $META2")"
 if [ "$R" != "201" ]; then ok "no se puede subir a la carpeta de otro usuario"; else mal "se pudo subir a una carpeta ajena"; fi
+
+# ------------------------------------------------------------------ 6. el servicio Ockham
+OCK="$URL/ockham/v1"
+R="$($CURL "$OCK/salud")"
+if printf '%s' "$R" | grep -q '"protocolo":1'; then ok "el servicio Ockham responde y habla el protocolo 1"; else mal "el servicio no responde: $R"; fi
+
+R="$($CURL -o /dev/null -w '%{http_code}' "$OCK/perfil")"
+comprobar "sin credencial no hay perfil" "$R" "401"
+R="$($CURL -o /dev/null -w '%{http_code}' "$OCK/perfil" -H "Authorization: Bearer $ANON")"
+comprobar "la llave pública de la app no sirve como credencial de usuario" "$R" "401"
+
+R="$($CURL "$OCK/perfil" -H "Authorization: Bearer $ACCESO")"
+if printf '%s' "$R" | grep -q "\"usuario\":\"$USUARIO\"" && printf '%s' "$R" | grep -q '"capacidades":\["eco"\]'; then
+    ok "el perfil dice quién es el usuario y qué puede hacer"
+else
+    mal "perfil inesperado: $R"
+fi
+
+pedir() { # pedir <id> <cuerpo JSON>  -> imprime el código HTTP y deja la respuesta en $TMP/trabajo
+    $CURL -o "$TMP/trabajo" -w '%{http_code}' -X PUT "$OCK/trabajos/$1" -H "Authorization: Bearer $ACCESO" \
+        -H 'Content-Type: application/json' -d "$2"
+}
+TRABAJO="$(cat /proc/sys/kernel/random/uuid)"
+CUERPO="{\"receta\":\"eco\",\"parametros\":{\"nota\":\"prueba\"},\"entradas\":[\"$USUARIO/captura.bin\"]}"
+
+comprobar "pedir un trabajo lo deja anotado" "$(pedir "$TRABAJO" "$CUERPO")" "202"
+comprobar "repetir el mismo pedido no crea otro trabajo" "$(pedir "$TRABAJO" "$CUERPO")" "200"
+comprobar "el mismo identificador con otro pedido se rechaza" \
+    "$(pedir "$TRABAJO" "{\"receta\":\"eco\",\"parametros\":{\"nota\":\"otra\"},\"entradas\":[\"$USUARIO/captura.bin\"]}")" "409"
+
+ESTADO=""
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    $CURL -o "$TMP/trabajo" "$OCK/trabajos/$TRABAJO" -H "Authorization: Bearer $ACCESO"
+    ESTADO="$(campo estado < "$TMP/trabajo")"
+    case "$ESTADO" in succeeded|failed|cancelled|timed_out) break ;; esac
+    sleep 1
+done
+comprobar "el trabajo termina bien" "$ESTADO" "succeeded"
+if grep -q "\"sha256\":\"$HASH\"" "$TMP/trabajo"; then ok "el servidor leyó el mismo archivo que se subió"; else mal "la huella del resultado no coincide: $(head -c 300 "$TMP/trabajo")"; fi
+if grep -q '"porque":"' "$TMP/trabajo" && grep -q '"supuestos":\[' "$TMP/trabajo" && grep -q '"alternativas":\[' "$TMP/trabajo"; then
+    ok "el resultado trae lo elegido, el porqué, los supuestos y las alternativas"
+else
+    mal "al resultado le faltan partes del veredicto"
+fi
+
+R="$($CURL -o "$TMP/informe.json" -w '%{http_code}' \
+     "$URL/storage/v1/object/authenticated/capturas/$USUARIO/resultados/$TRABAJO/informe.json" \
+     -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO")"
+if [ "$R" = "200" ] && grep -q "$HASH" "$TMP/informe.json"; then ok "el usuario baja el archivo de resultado con su propia sesión"; else mal "no se pudo bajar el resultado (código $R)"; fi
+
+nuevo() { cat /proc/sys/kernel/random/uuid; }
+comprobar "una receta que no existe se rechaza" \
+    "$(pedir "$(nuevo)" "{\"receta\":\"no-existe\",\"entradas\":[\"$USUARIO/captura.bin\"]}")" "403"
+comprobar "un parámetro que la receta no declara se rechaza" \
+    "$(pedir "$(nuevo)" "{\"receta\":\"eco\",\"parametros\":{\"comando\":\"rm -rf /\"},\"entradas\":[\"$USUARIO/captura.bin\"]}")" "422"
+comprobar "no se puede usar como entrada un archivo de otro usuario" \
+    "$(pedir "$(nuevo)" "{\"receta\":\"eco\",\"entradas\":[\"$AJENA/captura.bin\"]}")" "422"
+comprobar "no se puede salir de la carpeta propia con .." \
+    "$(pedir "$(nuevo)" "{\"receta\":\"eco\",\"entradas\":[\"$USUARIO/../$AJENA/captura.bin\"]}")" "422"
+comprobar "un archivo que no se subió se rechaza" \
+    "$(pedir "$(nuevo)" "{\"receta\":\"eco\",\"entradas\":[\"$USUARIO/no-existe.bin\"]}")" "422"
+R="$($CURL -o /dev/null -w '%{http_code}' "$OCK/trabajos/$(nuevo)" -H "Authorization: Bearer $ACCESO")"
+comprobar "un trabajo que no existe responde 404" "$R" "404"
+N="$(docker exec supabase-db psql -U postgres -tAc "select count(*) from ockham.auditoria where trabajo = '$TRABAJO'" 2>/dev/null || echo 0)"
+if [ "$N" -ge 2 ]; then ok "la auditoría registró el pedido y el resultado ($N líneas)"; else mal "la auditoría tiene $N líneas para el trabajo"; fi
 
 R="$($CURL -o /dev/null -w '%{http_code}' -X DELETE "$URL/storage/v1/object/capturas/$USUARIO/captura.bin" \
      -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO")"

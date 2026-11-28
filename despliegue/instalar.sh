@@ -96,6 +96,10 @@ else
     paso "Ya había claves en $SB/.env: se conservan"
 fi
 chmod 600 "$SB/.env"
+# La contraseña del usuario de base de datos del servicio Ockham: se genera una vez y se conserva.
+if ! grep -q '^OCKHAM_DB_PASSWORD=' "$SB/.env"; then
+    poner OCKHAM_DB_PASSWORD "$(openssl rand -hex 24)"
+fi
 
 # ------------------------------------------------------------------ configuración de Ockham
 paso "Aplicando la configuración de Ockham para $DOMINIO"
@@ -116,16 +120,32 @@ poner COMPOSE_FILE "docker-compose.yml:docker-compose.ockham.yml"
 mkdir -p "$SB/ockham"
 cp "$AQUI/docker-compose.ockham.yml" "$SB/docker-compose.ockham.yml"
 cp "$AQUI/Caddyfile" "$SB/ockham/Caddyfile"
+# El código del servicio, para que Docker arme su imagen en esta misma máquina.
+rm -rf "$SB/ockham/servicio"
+cp -r "$AQUI/../servicio" "$SB/ockham/servicio"
+rm -rf "$SB/ockham/servicio/pruebas" "$SB/ockham/servicio"/*.egg-info "$SB/ockham/servicio/.mypy_cache" \
+       "$SB/ockham/servicio/.ruff_cache" "$SB/ockham/servicio/.pytest_cache"
 
 # ------------------------------------------------------------------ arranque
-paso "Bajando las imágenes y arrancando (la primera vez tarda unos minutos)"
-(cd "$SB" && docker compose pull -q && docker compose up -d --wait --remove-orphans)
+paso "Bajando las imágenes y armando la del servicio (la primera vez tarda unos minutos)"
+(cd "$SB" && docker compose pull -q --ignore-buildable)
+# OCKHAM_SIN_ARMAR=1: la imagen del servicio ya se armó aparte (máquinas de desarrollo detrás de un proxy).
+[ "${OCKHAM_SIN_ARMAR:-0}" = "1" ] || (cd "$SB" && docker compose build -q ockham)
 
-paso "Aplicando las reglas de los datos"
+paso "Arrancando la base de datos y aplicando las reglas de los datos"
+# Primero la base sola: el servicio necesita que exista su usuario antes de arrancar.
+(cd "$SB" && docker compose up -d --wait db)
+CLAVE_SERVICIO="$(grep '^OCKHAM_DB_PASSWORD=' "$SB/.env" | cut -d= -f2-)"
 for sql in "$AQUI"/sql/*.sql; do
-    docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -q < "$sql" 2>&1 | grep -v '^NOTICE' || true
+    docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -v clave="$CLAVE_SERVICIO" -q < "$sql" 2>&1 \
+        | grep -v '^NOTICE' || true
     echo "  $(basename "$sql")"
 done
+
+paso "Arrancando todo"
+(cd "$SB" && docker compose up -d --wait --remove-orphans)
+# Caddy no relee su archivo solo: si cambió, hay que pedírselo.
+docker exec ockham-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
 
 paso "Listo"
 cat <<EOF

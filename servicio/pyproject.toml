@@ -1,0 +1,44 @@
+[project]
+name = "ockham"
+version = "0.1.0"
+description = "Servicio Ockham: perfil, recetas y trabajos sobre un servidor Ockham"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pyjwt[crypto]>=2.9,<3",
+    "psycopg[binary,pool]>=3.2,<4",
+    "jsonschema>=4.23,<5",
+    "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "types-jsonschema"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ockham", "ockham.adaptadores"]
+
+# El formato lo pone la herramienta (ruff format): nadie acomoda el indentado a mano.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["S101"]  # assert en las pruebas
+
+[tool.ruff.lint.per-file-ignores]
+"pruebas/*" = ["S105", "S106"]
+
+# Tipos declarados en todo el código y comprobados antes de cada cambio.
+[tool.mypy]
+strict = true
+python_version = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas"]

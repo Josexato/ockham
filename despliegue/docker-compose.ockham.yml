@@ -44,6 +44,30 @@ services:
       - "127.0.0.1:3000:3000"
 
   # ---------------------------------------------------------------- lo que se agrega
+  # El servicio Ockham: perfil, recetas y trabajos. Entra a la base de datos con un usuario propio que sólo ve su
+  # esquema, y comprueba los credenciales con las llaves públicas de Auth: no conoce ningún secreto de firma.
+  ockham:
+    container_name: ockham-servicio
+    image: ockham-servicio:local
+    build: ./ockham/servicio
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    environment:
+      OCKHAM_BASE_DE_DATOS: postgresql://ockham_servicio:${OCKHAM_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      OCKHAM_JWKS: ${JWT_JWKS}
+      OCKHAM_EMISOR: ${API_EXTERNAL_URL}
+      OCKHAM_STORAGE_URL: http://storage:5000
+      OCKHAM_STORAGE_LLAVE: ${SERVICE_ROLE_KEY}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ockham/v1/salud', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   # Único punto de entrada desde internet. Saca y renueva solo el certificado (Let's Encrypt).
   caddy:
     container_name: ockham-caddy
@@ -54,6 +78,8 @@ services:
       - "443:443"
     depends_on:
       api-gw:
+        condition: service_healthy
+      ockham:
         condition: service_healthy
     environment:
       PROXY_DOMAIN: ${PROXY_DOMAIN}

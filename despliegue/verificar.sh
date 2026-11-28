@@ -26,7 +26,7 @@ mal() { MAL=$((MAL + 1)); printf '  MAL   %s\n' "$1"; }
 leer() { grep "^$1=" "$SB/.env" 2>/dev/null | head -n1 | cut -d= -f2-; }
 
 echo "Contenedores"
-for c in supabase-db supabase-auth supabase-storage supabase-envoy ockham-caddy; do
+for c in supabase-db supabase-auth supabase-storage supabase-envoy ockham-servicio ockham-caddy; do
     estado="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c" 2>/dev/null || echo "no existe")"
     case "$estado" in
         "running healthy"|"running ") ok "$c: $estado" ;;
@@ -53,6 +53,9 @@ R="$(cod "$URL/salud")"
 if [ "$R" = "200" ] && [ "${OCKHAM_INSEGURO:-0}" = "1" ]; then ok "HTTPS responde (certificado sin comprobar: modo de prueba)"; elif [ "$R" = "200" ]; then ok "HTTPS responde y el certificado es válido"; else mal "HTTPS no responde bien (código $R): revisar que el dominio apunte aquí y  docker logs ockham-caddy"; fi
 R="$(cod "$URL/storage/v1/status")"; [ "$R" = "200" ] && ok "Storage responde" || mal "Storage no responde (código $R)"
 R="$(cod "$URL/auth/v1/settings" -H "apikey: $(leer ANON_KEY)")"; [ "$R" = "200" ] && ok "Auth responde" || mal "Auth no responde (código $R)"
+R="$($CURL "$URL/ockham/v1/salud" 2>/dev/null)"
+case "$R" in *'"servicio":"ockham"'*) ok "el servicio Ockham responde" ;; *) mal "el servicio Ockham no responde: $R" ;; esac
+R="$(cod "$URL/ockham/v1/perfil")"; [ "$R" = "401" ] && ok "el servicio pide credencial" || mal "el perfil sin credencial respondió $R (se esperaba 401)"
 for ruta in / /rest/v1/ /realtime/v1/ /functions/v1/ /project/default; do
     R="$(cod "$URL$ruta")"
     [ "$R" = "404" ] && ok "$ruta no está publicado" || mal "$ruta responde $R (se esperaba 404)"

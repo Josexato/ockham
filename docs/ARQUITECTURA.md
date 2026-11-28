@@ -1,7 +1,9 @@
 # Arquitectura de Ockham
 
-Estado al 28/11/2026: **la base está escrita y probada en una máquina de desarrollo** (usuarios por invitación,
-sesiones con JWT, subida de archivos); **el servicio Ockham todavía es diseño**. Las fuentes van al final.
+Estado al 28/11/2026: **escrito y probado de punta a punta en una máquina de desarrollo**: usuarios por invitación,
+sesiones con JWT, subida de archivos, y el servicio Ockham con perfil, recetas, trabajos y auditoría. **Falta
+probarlo en un servidor real y conectar plataformas de IA**: hoy el servicio sólo corre una receta de prueba en el
+propio servidor. Las fuentes van al final.
 
 Diagrama: [`diagramas/ockham-arquitectura.svg`](diagramas/ockham-arquitectura.svg).
 
@@ -46,9 +48,9 @@ recortado a lo que se usa.
 | Archivos grandes con subida reanudable | Storage de Supabase | Funciona |
 | Base de datos y permisos por usuario | PostgreSQL de Supabase | Funciona |
 | HTTPS con certificado que se renueva solo | Caddy | Funciona (falta probarlo con un dominio real) |
-| Perfil y capacidades de cada usuario | Servicio Ockham | Por programar |
-| Recetas, cola de trabajos, plataformas de IA | Servicio Ockham | Por programar |
-| Registro de auditoría y bóveda de llaves | Servicio Ockham | Por programar |
+| Perfil y capacidades de cada usuario | Servicio Ockham | Funciona |
+| Recetas, cola de trabajos, auditoría | Servicio Ockham | Funciona, con el adaptador `local` |
+| Plataformas de IA, bóveda de llaves, presupuestos | Servicio Ockham | Por programar |
 
 De los once servicios del Supabase completo arrancan seis, más Caddy. Se apagan la API automática de tablas, los
 avisos en vivo, las funciones, el redimensionado de imágenes y el concentrador de conexiones. El detalle está en
@@ -131,10 +133,12 @@ rechazos pasan de un umbral) es parte del servicio Ockham por diseñar.
 - **Un teléfono robado y desbloqueado** puede pedir trabajos y borrar hasta que se le quite el acceso. Lo limitan
   el presupuesto, definido en el servidor, y una papelera para lo borrado.
 
-## El servicio Ockham (diseño)
+## El servicio Ockham
 
-Un contenedor más, detrás de la misma puerta interna. Comprueba el JWT que emitió Auth y es el único que toca los
-datos de trabajo.
+Un contenedor más, escrito en Python ([`../servicio/`](../servicio/)). Comprueba el JWT que emitió Auth con sus
+llaves públicas, sin conocer ningún secreto de firma, y es el único que toca los datos de trabajo. Lo que sigue
+describe el diseño completo; de él están hechos el perfil, las recetas, la cola con el adaptador `local`, la
+recuperación al arrancar y la auditoría. Lo que toca a plataformas de IA está por hacer.
 
 ### Recetas
 
@@ -214,7 +218,7 @@ borra sus archivos, no su línea, que sólo guarda hashes.
 |---|---|---|
 | 1 | Base: despliegue repetible, usuarios por invitación, sesiones, archivos. | Escrita y probada en una máquina de desarrollo. Falta un servidor real. |
 | 2 | Navaja: interruptor, entrar con invitación, subir una captura. | Por hacer |
-| 3 | Servicio Ockham con el adaptador `local`: perfil, recetas, cola, auditoría. Sin GPU ni gasto. | Por hacer |
+| 3 | Servicio Ockham con el adaptador `local`: perfil, recetas, cola, auditoría. Sin GPU ni gasto. | Hecho y probado en una máquina de desarrollo |
 | 4 | Adaptador `runpod-serverless`, bóveda, presupuestos, enlaces de un trabajo. | Por hacer |
 | 5 | Lo que el uso pida: correo, avisos al teléfono, adaptador `webhook`, modo protegido. | Por hacer |
 

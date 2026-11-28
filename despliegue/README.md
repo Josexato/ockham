@@ -1,8 +1,8 @@
 # Desplegar Ockham
 
-Levanta un servidor Ockham en una máquina nueva. Al terminar hay usuarios por invitación, sesiones con JWT y subida
-de archivos grandes, todo detrás de HTTPS. El **servicio Ockham** (recetas, cola de trabajos, plataformas de IA)
-todavía no existe: esto es la base sobre la que se va a montar.
+Levanta un servidor Ockham en una máquina nueva. Al terminar hay usuarios por invitación, sesiones con JWT, subida
+de archivos grandes y el **servicio Ockham** (perfil, recetas y trabajos), todo detrás de HTTPS. Por ahora el
+servicio sólo trae una receta de prueba, que corre en el propio servidor: todavía no habla con plataformas de IA.
 
 Probado de punta a punta con Supabase autoalojado `self-hosted/v0.8.5` en una máquina de desarrollo. **Falta
 probarlo en un servidor real con dominio y certificado públicos.**
@@ -31,7 +31,8 @@ probarlo en un servidor real con dominio y certificado públicos.**
    sudo sh /opt/ockham/repo/despliegue/probar.sh TU-DOMINIO
    ```
    La primera sólo mira. La segunda hace lo que hará un teléfono (invitación, contraseña, entrar, renovar la
-   sesión, subir un archivo por partes y bajarlo) con un usuario de prueba que borra al terminar.
+   sesión, subir un archivo por partes, pedir un trabajo y bajar su resultado) con un usuario de prueba que borra
+   al terminar.
 6. **Invitar al primer usuario:**
    ```sh
    sudo sh /opt/ockham/repo/despliegue/invitar.sh correo@ejemplo.com
@@ -49,6 +50,7 @@ Sin cloud-init también se puede: en una máquina Ubuntu 24.04 ya creada, como r
 | `supabase-envoy` | Puerta interna que reparte los pedidos. | No |
 | `supabase-auth` | Usuarios, invitaciones, JWT y renovación. | Sólo `/auth/v1/*`, a través de Caddy |
 | `supabase-storage` | Archivos, con subida reanudable. | Sólo `/storage/v1/*`, a través de Caddy |
+| `ockham-servicio` | Perfil, recetas, trabajos y auditoría. | Sólo `/ockham/v1/*`, a través de Caddy |
 | `supabase-db` | PostgreSQL. | No |
 | `supabase-studio`, `supabase-meta` | Panel para ver usuarios y tablas. | No: sólo en `127.0.0.1:3000` |
 
@@ -64,6 +66,8 @@ El detalle y el porqué de cada uno están en [`docker-compose.ockham.yml`](dock
   usado se tolera (un teléfono que perdió la señal antes de guardar el nuevo); uno más viejo se rechaza.
 - **Archivos** de hasta 2 GB, en un depósito privado donde cada usuario sólo ve su carpeta
   ([`sql/001_capturas.sql`](sql/001_capturas.sql)).
+- **El servicio Ockham** entra a la base de datos con un usuario propio que sólo ve su esquema, y a la auditoría
+  sólo le puede agregar líneas. La imagen se arma en la propia máquina, a partir del código de este repositorio.
 - **Claves** generadas al azar en la máquina con los programas oficiales de Supabase. Están en
   `/opt/ockham/supabase/.env`, que sólo root puede leer. No están en este repositorio ni deben pegarse en un chat.
 
@@ -82,7 +86,7 @@ El detalle y el porqué de cada uno están en [`docker-compose.ockham.yml`](dock
 
 ## Lo que este despliegue no hace todavía
 
-- No incluye el servicio Ockham: no hay recetas, trabajos ni conexión con plataformas de IA.
+- El servicio no habla todavía con plataformas de IA: sólo corre la receta de prueba `eco`.
 - No manda correos: las invitaciones y el cambio de contraseña olvidada se resuelven por el administrador.
 - No hace respaldos automáticos.
 - No limita la cantidad de pedidos por minuto; contra un ataque grande, la protección es la del proveedor.

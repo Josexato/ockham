@@ -1,0 +1,18 @@
+{
+  "nombre": "eco",
+  "titulo": "Eco (prueba)",
+  "descripcion": "Comprueba que el servidor recibe un archivo y devuelve un resultado. No usa GPU ni gasta nada.",
+  "adaptador": "local",
+  "ejecucion": { "funcion": "eco" },
+  "parametros": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "nota": { "type": "string", "maxLength": 200, "description": "Un texto que vuelve tal cual en el informe." }
+    }
+  },
+  "entradas": { "minimo": 1, "maximo": 1 },
+  "salidas": ["informe.json"],
+  "segundos_max": 60,
+  "para_todos": true
+}
