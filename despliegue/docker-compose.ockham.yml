@@ -70,6 +70,12 @@ services:
       OCKHAM_STORAGE_LLAVE: ${SERVICE_ROLE_KEY}
       # La llave pública que usan las apps (no es un secreto): el servicio se la entrega a quien pregunte.
       OCKHAM_LLAVE_APP: ${ANON_KEY}
+      # La dirección por la que una máquina de afuera alcanza este servidor: va en los enlaces de cada trabajo.
+      OCKHAM_URL_PUBLICA: ${SUPABASE_PUBLIC_URL}
+      # Runpod. La llave y los endpoints se cargan con despliegue/runpod.sh; sin ellos, sus recetas no se ofrecen.
+      OCKHAM_RUNPOD_LLAVE: ${OCKHAM_RUNPOD_LLAVE:-}
+      OCKHAM_RUNPOD_ENDPOINTS: ${OCKHAM_RUNPOD_ENDPOINTS:-}
+      OCKHAM_RUNPOD_URL: ${OCKHAM_RUNPOD_URL:-https://api.runpod.ai}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ockham/v1/salud', timeout=3)"]
       interval: 10s

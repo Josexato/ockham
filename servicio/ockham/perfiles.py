@@ -19,7 +19,8 @@ async def perfil(base: AsyncConnectionPool, usuario: UUID) -> dict[str, Any]:
             (usuario,),
         )
         await cur.execute(
-            "select usuario, rol, recetas, trabajos_dia, creado from ockham.perfiles where usuario = %s",
+            """select usuario, rol, recetas, trabajos_dia, segundos_gpu_dia, creado
+               from ockham.perfiles where usuario = %s""",
             (usuario,),
         )
         fila = await cur.fetchone()

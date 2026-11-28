@@ -33,7 +33,9 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
 ignore = ["S101"]  # assert en las pruebas
 
 [tool.ruff.lint.per-file-ignores]
-"pruebas/*" = ["S105", "S106"]
+"pruebas/*" = ["S105", "S106", "S310", "S113"]
+# Las consultas se arman con nombres de columnas fijos, nunca con datos de afuera.
+"ockham/trabajos.py" = ["S608"]
 
 # Tipos declarados en todo el código y comprobados antes de cada cambio.
 [tool.mypy]

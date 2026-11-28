@@ -170,6 +170,8 @@ Ockham está arriba en https://$DOMINIO
   Comprobar:        sh $AQUI/verificar.sh $DOMINIO
   Prueba completa:  sh $AQUI/probar.sh $DOMINIO
   Invitar a alguien: sh $AQUI/invitar.sh correo@ejemplo.com
+  Conectar Runpod:   sh $AQUI/runpod.sh          (la llave se escribe ahí, sin mostrarse)
+  Habilitar recetas: sh $AQUI/habilitar.sh correo@ejemplo.com <receta>
   Ver las claves:    (cd $SB && sh run.sh secrets)     <- no pegarlas en ningún chat ni repositorio
   Panel de datos:    ssh -L 3000:127.0.0.1:3000 USUARIO@$DOMINIO   y abrir http://localhost:3000
 

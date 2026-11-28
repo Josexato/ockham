@@ -50,7 +50,23 @@ La prueba de punta a punta, contra un servidor levantado, es [`../despliegue/pro
 1. Escribir `recetas/<nombre>.json` con su título, el esquema de sus parámetros, cuántas entradas pide, qué
    archivos produce y su tiempo máximo.
 2. Si es `local`, agregar su función en `adaptadores/local.py` y anotarla en `FUNCIONES`.
+   Si es `runpod-serverless`, armar la imagen del endpoint con `plataformas/runpod/ockham_pod.py` (ver
+   [`../plataformas/runpod/README.md`](../plataformas/runpod/README.md)). El identificador del endpoint no va en la
+   receta: es de cada instalación y se carga con `despliegue/runpod.sh endpoint <receta> <id>`.
 3. Volver a correr `despliegue/instalar.sh`: arma la imagen de nuevo con la receta adentro.
 
-`"para_todos": true` la abre a cualquier usuario del servidor. Sin eso, hay que habilitársela a cada uno en su
-perfil (columna `recetas` de `ockham.perfiles`).
+`"para_todos": true` la abre a cualquier usuario del servidor. Sin eso, hay que habilitársela a cada uno con
+`despliegue/habilitar.sh correo <receta>`. Las recetas que gastan GPU no deberían ser para todos.
+
+Una receta de Runpod **no se ofrece** mientras el servidor no tenga la llave y el endpoint de esa receta.
+
+## Trabajos en una plataforma
+
+- Un trabajo se envía **una sola vez**. Si el envío falla o el servidor se cae justo en ese momento, queda como
+  fallido y lo dice: no se reintenta solo, porque Runpod podría cobrarlo dos veces.
+- El servicio consulta el estado cada 3 segundos. Si se reinicia, retoma los trabajos que ya estaban en la
+  plataforma.
+- Cancelar un trabajo que corre le pide a la plataforma que lo detenga.
+- Cada usuario tiene un presupuesto de segundos de GPU por día (`segundos_gpu_dia`, 1800 por omisión). Se descuenta
+  lo que la plataforma informa; el control es al pedir: quien ya gastó su presupuesto no puede pedir otro trabajo.
+- `OCKHAM_TRABAJOS_A_LA_VEZ` (4 por omisión) limita cuántos corren al mismo tiempo.

@@ -67,3 +67,19 @@ grant select, insert, update on ockham.perfiles, ockham.trabajos to ockham_servi
 -- A la auditoría el servicio sólo le puede agregar y leer: ni cambiar ni borrar una línea.
 revoke all on ockham.auditoria from ockham_servicio;
 grant select, insert on ockham.auditoria to ockham_servicio;
+
+-- ------------------------------------------------------------------ trabajos en plataformas de IA
+-- Se agregan con «if not exists» para que una instalación anterior se ponga al día al volver a instalar.
+
+-- Segundos de GPU que usó el trabajo, según la plataforma. Es lo que se descuenta del presupuesto.
+alter table ockham.trabajos add column if not exists segundos_gpu numeric not null default 0;
+-- Huella del secreto de los enlaces de este trabajo: con él, la máquina que lo procesa baja las entradas y sube
+-- las salidas. Sólo se guarda la huella, y sólo vale mientras el trabajo está corriendo.
+alter table ockham.trabajos add column if not exists enlace text;
+-- Lo que el trabajo subió por esos enlaces: nombre, ruta, tamaño y huella de cada archivo.
+alter table ockham.trabajos add column if not exists salidas jsonb not null default '[]';
+create unique index if not exists trabajos_por_enlace on ockham.trabajos (enlace) where enlace is not null;
+
+-- Presupuesto: cuántos segundos de GPU puede gastar cada usuario por día.
+alter table ockham.perfiles add column if not exists segundos_gpu_dia integer not null default 1800
+    check (segundos_gpu_dia >= 0);

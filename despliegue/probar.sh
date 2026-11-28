@@ -225,6 +225,62 @@ comprobar "un trabajo que no existe responde 404" "$R" "404"
 N="$(docker exec supabase-db psql -U postgres -tAc "select count(*) from ockham.auditoria where trabajo = '$TRABAJO'" 2>/dev/null || echo 0)"
 if [ "$N" -ge 2 ]; then ok "la auditoría registró el pedido y el resultado ($N líneas)"; else mal "la auditoría tiene $N líneas para el trabajo"; fi
 
+# ------------------------------------------------------------------ 7. un trabajo en Runpod (opcional)
+# OCKHAM_PROBAR_RUNPOD=1 manda un trabajo de la receta «eco-gpu» al Runpod que el servidor tenga configurado.
+# En un servidor real gasta unos segundos de cómputo. OCKHAM_SIMULADOR=http://... es sólo para desarrollo.
+if [ "${OCKHAM_PROBAR_RUNPOD:-0}" = "1" ]; then
+    OCKHAM_DIR="$(dirname "$SB")" sh "$(dirname "$0")/habilitar.sh" "$CORREO" eco-gpu >/dev/null
+    R="$($CURL "$OCK/perfil" -H "Authorization: Bearer $ACCESO")"
+    if printf '%s' "$R" | grep -q '"eco-gpu"'; then
+        ok "la receta de Runpod aparece al habilitársela al usuario"
+    else
+        mal "eco-gpu no se ofrece: falta la llave (runpod.sh llave) o su endpoint (runpod.sh endpoint eco-gpu <id>)"
+    fi
+    esperar() { # esperar <id> <segundos>  -> deja el estado final en $ESTADO
+        ESTADO=""
+        I=0
+        while [ "$I" -lt "$2" ]; do
+            $CURL -o "$TMP/trabajo" "$OCK/trabajos/$1" -H "Authorization: Bearer $ACCESO"
+            ESTADO="$(campo estado < "$TMP/trabajo")"
+            case "$ESTADO" in succeeded|failed|cancelled|timed_out) return 0 ;; esac
+            I=$((I + 2)); sleep 2
+        done
+    }
+    GPU="$(nuevo)"
+    CUERPO="{\"receta\":\"eco-gpu\",\"parametros\":{\"nota\":\"prueba\"},\"entradas\":[\"$USUARIO/captura.bin\"]}"
+    comprobar "pedir un trabajo de Runpod lo deja anotado" "$(pedir "$GPU" "$CUERPO")" "202"
+    comprobar "repetirlo no crea otro" "$(pedir "$GPU" "$CUERPO")" "200"
+    esperar "$GPU" 300
+    comprobar "el trabajo de Runpod termina bien" "$ESTADO" "succeeded"
+    if grep -q "\"sha256\":\"$HASH\"" "$TMP/trabajo"; then ok "la máquina de afuera bajó el mismo archivo que se subió"; else mal "la huella no coincide: $(head -c 400 "$TMP/trabajo")"; fi
+    R="$($CURL -o "$TMP/informe-gpu.json" -w '%{http_code}' \
+         "$URL/storage/v1/object/authenticated/capturas/$USUARIO/resultados/$GPU/informe.json" \
+         -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO")"
+    if [ "$R" = "200" ] && grep -q "$HASH" "$TMP/informe-gpu.json"; then ok "el usuario baja el archivo que entregó la máquina de afuera"; else mal "no se pudo bajar el resultado de Runpod (código $R)"; fi
+
+    LENTO="$(nuevo)"
+    pedir "$LENTO" "{\"receta\":\"eco-gpu\",\"parametros\":{\"espera_s\":60},\"entradas\":[\"$USUARIO/captura.bin\"]}" >/dev/null
+    I=0
+    while [ "$I" -lt 60 ]; do
+        ESTADO="$($CURL "$OCK/trabajos/$LENTO" -H "Authorization: Bearer $ACCESO" | campo estado)"
+        case "$ESTADO" in starting|running) break ;; esac
+        I=$((I + 1)); sleep 1
+    done
+    $CURL -o /dev/null -X POST "$OCK/trabajos/$LENTO/cancelar" -H "Authorization: Bearer $ACCESO"
+    esperar "$LENTO" 60
+    comprobar "un trabajo que corre en Runpod se puede cancelar" "$ESTADO" "cancelled"
+
+    R="$($CURL -o /dev/null -w '%{http_code}' "$OCK/enlaces/no-es-un-secreto/entrada/0")"
+    comprobar "un enlace inventado no abre nada" "$R" "404"
+    if [ -n "${OCKHAM_SIMULADOR:-}" ]; then
+        curl -sS --noproxy '*' "$OCKHAM_SIMULADOR/simulado/estado" > "$TMP/simulado"
+        if grep -q "\"$GPU\": 1" "$TMP/simulado"; then ok "el trabajo se envió a la plataforma una sola vez"; else mal "envíos inesperados: $(cat "$TMP/simulado")"; fi
+        ENLACE="$(sed -n 's/.*"ultimo_enlace": "\([^"]*\)".*/\1/p' "$TMP/simulado")"
+        R="$($CURL -o /dev/null -w '%{http_code}' "$ENLACE")"
+        comprobar "el enlace de un trabajo deja de servir cuando el trabajo termina" "$R" "404"
+    fi
+fi
+
 R="$($CURL -o /dev/null -w '%{http_code}' -X DELETE "$URL/storage/v1/object/capturas/$USUARIO/captura.bin" \
      -H "apikey: $ANON" -H "Authorization: Bearer $ACCESO")"
 comprobar "el usuario borra su propio archivo" "$R" "200"

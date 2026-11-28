@@ -92,6 +92,102 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/ockham/v1/enlaces/{secreto}/entrada/{indice}": {
+   "get": {
+    "operationId": "bajar_entrada_ockham_v1_enlaces__secreto__entrada__indice__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "secreto",
+      "required": true,
+      "schema": {
+       "title": "Secreto",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "indice",
+      "required": true,
+      "schema": {
+       "title": "Indice",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enlace de un trabajo: baja una de sus entradas."
+   }
+  },
+  "/ockham/v1/enlaces/{secreto}/salida/{nombre}": {
+   "put": {
+    "operationId": "subir_salida_ockham_v1_enlaces__secreto__salida__nombre__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "secreto",
+      "required": true,
+      "schema": {
+       "title": "Secreto",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "nombre",
+      "required": true,
+      "schema": {
+       "title": "Nombre",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Subir Salida Ockham V1 Enlaces  Secreto  Salida  Nombre  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enlace de un trabajo: entrega una de sus salidas."
+   }
+  },
   "/ockham/v1/perfil": {
    "get": {
     "operationId": "ver_perfil_ockham_v1_perfil_get",
@@ -447,7 +543,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Cancela un trabajo que todavía está en cola."
+    "summary": "Cancela un trabajo que está en cola o corriendo en una plataforma."
    }
   }
  }

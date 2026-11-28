@@ -35,6 +35,8 @@ class Receta:
     # Nombres de los archivos que produce. El trabajo no puede escribir ningún otro.
     salidas: tuple[str, ...]
     segundos_max: int
+    # Tamaño máximo de cada archivo de salida, en bytes.
+    bytes_max: int
     # Si la puede usar cualquier usuario del servidor sin que se le habilite una por una.
     para_todos: bool
     validador: Draft202012Validator = field(repr=False, compare=False)
@@ -88,6 +90,7 @@ def leer(archivo: Path) -> Receta:
         entradas_max=int(entradas.get("maximo", 1)),
         salidas=salidas,
         segundos_max=int(datos.get("segundos_max", 300)),
+        bytes_max=int(datos.get("bytes_max_por_salida", 512 * 1024 * 1024)),
         para_todos=bool(datos.get("para_todos", False)),
         validador=Draft202012Validator(esquema),
     )

@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
 from . import PROTOCOLO, VERSION
-from .adaptadores import Adaptador
+from .adaptadores import Adaptador, AdaptadorRemoto
 from .adaptadores.local import Local
+from .adaptadores.runpod import Runpod
 from .archivos import DEPOSITO, Storage
 from .config import Config
 from .errores import Problema, responder_problema
@@ -46,13 +49,28 @@ class Estado:
         self.recetas: dict[str, Receta] = cargar(config.carpeta_recetas)
         self.base = AsyncConnectionPool(config.base_de_datos, min_size=1, max_size=5, open=False)
         self.storage = Storage(config.storage_url, config.storage_llave)
-        adaptadores: dict[str, Adaptador] = {"local": Local()}
-        for receta in self.recetas.values():
-            if receta.adaptador not in adaptadores:
-                raise RuntimeError(
-                    f"la receta {receta.nombre} pide un adaptador que este servidor no tiene: {receta.adaptador}"
-                )
-        self.trabajos = Trabajos(self.base, self.storage, self.recetas, adaptadores)
+        locales: dict[str, Adaptador] = {"local": Local()}
+        remotos: dict[str, AdaptadorRemoto] = {}
+        self.runpod: Runpod | None = None
+        if config.runpod_llave and config.url_publica:
+            self.runpod = Runpod(config.runpod_url, config.runpod_llave, config.runpod_endpoints)
+            remotos["runpod-serverless"] = self.runpod
+
+        # Una receta que este servidor no puede ejecutar no se ofrece (por ejemplo, las de Runpod cuando todavía no
+        # se cargó la llave o no se dijo qué endpoint la ejecuta). No impide arrancar.
+        def lista(receta: Receta) -> bool:
+            if receta.adaptador == "runpod-serverless":
+                return self.runpod is not None and receta.nombre in config.runpod_endpoints
+            return receta.adaptador in locales
+
+        for nombre in [n for n, r in self.recetas.items() if not lista(r)]:
+            logging.getLogger("ockham").warning(
+                "la receta %s no se ofrece: falta configurar su adaptador (%s)", nombre, self.recetas[nombre].adaptador
+            )
+            del self.recetas[nombre]
+        self.trabajos = Trabajos(
+            self.base, self.storage, self.recetas, locales, remotos, config.url_publica, config.a_la_vez
+        )
 
 
 def crear(config: Config | None = None) -> FastAPI:
@@ -68,6 +86,8 @@ def crear(config: Config | None = None) -> FastAPI:
             ciclo.cancel()
             with suppress(asyncio.CancelledError):
                 await ciclo
+            if estado.runpod is not None:
+                await estado.runpod.cerrar()
             await estado.storage.cerrar()
             await estado.base.close()
 
@@ -122,7 +142,7 @@ def rutas() -> APIRouter:
             "usuario": str(usuario.id),
             "correo": usuario.correo,
             "rol": fila["rol"],
-            "limites": {"trabajos_por_dia": fila["trabajos_dia"]},
+            "limites": {"trabajos_por_dia": fila["trabajos_dia"], "segundos_gpu_por_dia": fila["segundos_gpu_dia"]},
             "capacidades": [receta.nombre for receta in permitidas(fila, estado.recetas)],
         }
 
@@ -143,9 +163,7 @@ def rutas() -> APIRouter:
         receta = {r.nombre: r for r in permitidas(fila, estado.recetas)}.get(pedido.receta)
         if receta is None:
             raise Problema(403, "No tienes habilitada esa receta", f"Receta: {pedido.receta}.")
-        trabajo, nuevo = await estado.trabajos.pedir(
-            usuario.id, fila["trabajos_dia"], id, receta, pedido.parametros, pedido.entradas
-        )
+        trabajo, nuevo = await estado.trabajos.pedir(usuario.id, fila, id, receta, pedido.parametros, pedido.entradas)
         if not nuevo:
             respuesta.status_code = 200
         return publico(trabajo)
@@ -163,11 +181,39 @@ def rutas() -> APIRouter:
     ) -> dict[str, Any]:
         return {"trabajos": [publico(t) for t in await estado.trabajos.listar(usuario.id, cuantos)]}
 
-    @r.post("/trabajos/{id}/cancelar", summary="Cancela un trabajo que todavía está en cola.")
+    @r.post("/trabajos/{id}/cancelar", summary="Cancela un trabajo que está en cola o corriendo en una plataforma.")
     async def cancelar(id: UUID, estado: ConEstado, usuario: ConUsuario) -> dict[str, Any]:
         return publico(await estado.trabajos.cancelar(usuario.id, id))
+
+    # ------------------------------------------------------------------ enlaces de un trabajo
+    # Los usa la máquina que procesa el trabajo, no la app. No llevan credencial de usuario: el secreto va en la
+    # dirección, vale para un solo trabajo y deja de existir cuando el trabajo termina.
+
+    @r.get("/enlaces/{secreto}/entrada/{indice}", summary="Enlace de un trabajo: baja una de sus entradas.")
+    async def bajar_entrada(secreto: str, indice: int, estado: ConEstado) -> StreamingResponse:
+        fila, _ = await estado.trabajos.por_enlace(secreto)
+        return StreamingResponse(
+            estado.trabajos.entrada_por_enlace(fila, indice), media_type="application/octet-stream"
+        )
+
+    @r.put("/enlaces/{secreto}/salida/{nombre}", summary="Enlace de un trabajo: entrega una de sus salidas.")
+    async def subir_salida(secreto: str, nombre: str, request: Request, estado: ConEstado) -> dict[str, Any]:
+        fila, receta = await estado.trabajos.por_enlace(secreto)
+        return await estado.trabajos.salida_por_enlace(fila, receta, nombre, request.stream())
 
     return r
 
 
+class SinSecretos(logging.Filter):
+    """El secreto de un enlace va en la dirección: que no quede escrito en el registro de pedidos."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                re.sub(r"/enlaces/[^/ ]+", "/enlaces/…", a) if isinstance(a, str) else a for a in record.args
+            )
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(SinSecretos())
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")

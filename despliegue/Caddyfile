@@ -17,6 +17,12 @@
         reverse_proxy api-gw:8000
     }
 
+    # Los enlaces de un trabajo: por aquí la máquina que lo procesa baja las entradas y sube las salidas, así que
+    # no llevan el límite de 1 MB. El tamaño de cada salida lo limita el servicio, según la receta.
+    handle /ockham/v1/enlaces/* {
+        reverse_proxy ockham:8080
+    }
+
     # El servicio Ockham: perfil, recetas y trabajos.
     handle /ockham/v1/* {
         request_body {

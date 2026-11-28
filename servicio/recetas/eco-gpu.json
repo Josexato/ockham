@@ -1,0 +1,19 @@
+{
+  "nombre": "eco-gpu",
+  "titulo": "Eco en Runpod (prueba)",
+  "descripcion": "Comprueba el camino completo hasta Runpod: una máquina de afuera baja el archivo, calcula su huella y entrega un informe. Gasta unos segundos de cómputo.",
+  "adaptador": "runpod-serverless",
+  "parametros": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "nota": { "type": "string", "maxLength": 200, "description": "Un texto que vuelve tal cual en el informe." },
+      "espera_s": { "type": "integer", "minimum": 0, "maximum": 60, "description": "Segundos que espera antes de responder. Sirve para probar la cancelación." }
+    }
+  },
+  "entradas": { "minimo": 1, "maximo": 1 },
+  "salidas": ["informe.json"],
+  "segundos_max": 120,
+  "bytes_max_por_salida": 1048576,
+  "para_todos": false
+}

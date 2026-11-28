@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID
 
@@ -56,6 +57,54 @@ class Storage:
         )
         if respuesta.status_code not in (200, 201):
             raise RuntimeError(f"Storage no guardó {ruta}: {respuesta.status_code} {respuesta.text[:200]}")
+
+    async def tamano(self, ruta: str) -> int | None:
+        """Cuánto pesa un archivo, o None si no existe."""
+        respuesta = await self.cliente.get(f"/object/info/{DEPOSITO}/{ruta}")
+        if respuesta.status_code != 200:
+            return None
+        datos = respuesta.json()
+        valor = datos.get("size", (datos.get("metadata") or {}).get("size"))
+        return int(valor) if valor is not None else None
+
+    async def leer_por_partes(self, ruta: str) -> AsyncIterator[bytes]:
+        """El contenido de un archivo, de a pedazos, sin cargarlo entero en memoria."""
+        async with self.cliente.stream("GET", f"/object/{DEPOSITO}/{ruta}") as respuesta:
+            if respuesta.status_code != 200:
+                raise Problema(404, "No está ese archivo")
+            async for pedazo in respuesta.aiter_bytes(1024 * 1024):
+                yield pedazo
+
+    async def escribir_por_partes(self, ruta: str, pedazos: AsyncIterator[bytes], tope: int) -> dict[str, Any]:
+        """Guarda lo que va llegando, contando y calculando su huella. Corta si pasa del tope y borra lo guardado."""
+        huella = hashlib.sha256()
+        total = 0
+        pasado = False
+
+        async def contar() -> AsyncIterator[bytes]:
+            nonlocal total, pasado
+            async for pedazo in pedazos:
+                total += len(pedazo)
+                if total > tope:
+                    pasado = True
+                    return
+                huella.update(pedazo)
+                yield pedazo
+
+        respuesta = await self.cliente.post(
+            f"/object/{DEPOSITO}/{ruta}",
+            content=contar(),
+            headers={"Content-Type": "application/octet-stream", "x-upsert": "true"},
+        )
+        if pasado:
+            await self.borrar(ruta)
+            raise Problema(413, "El archivo de salida es más grande de lo que la receta permite")
+        if respuesta.status_code not in (200, 201):
+            raise RuntimeError(f"Storage no guardó {ruta}: {respuesta.status_code} {respuesta.text[:200]}")
+        return {"ruta": ruta, "bytes": total, "sha256": huella.hexdigest()}
+
+    async def borrar(self, ruta: str) -> None:
+        await self.cliente.request("DELETE", f"/object/{DEPOSITO}/{ruta}")
 
 
 class ArchivosDeTrabajo:

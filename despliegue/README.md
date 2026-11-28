@@ -94,9 +94,23 @@ equivocarse deja a todos fuera de la máquina.
   sanos. `verificar.sh` los espera hasta dos minutos antes de juzgar.
 - **Parar o arrancar:** `cd /opt/ockham/supabase && sudo sh run.sh stop` (o `start`).
 
+## Conectar Runpod
+
+1. En Runpod, crear el endpoint (para probar: la imagen de `plataformas/runpod/eco`, que no necesita GPU) y una
+   llave de API **restringida a los endpoints de Ockham**.
+2. En el servidor, cargar la llave. Se escribe en la terminal y no se muestra; no va en ningún chat:
+   `sudo sh despliegue/runpod.sh llave`
+3. Decir qué endpoint ejecuta cada receta: `sudo sh despliegue/runpod.sh endpoint eco-gpu <id del endpoint>`
+4. Habilitarle la receta a quien la vaya a usar: `sudo sh despliegue/habilitar.sh correo@ejemplo.com eco-gpu`
+5. Probar el camino completo (gasta unos segundos de cómputo):
+   `sudo OCKHAM_PROBAR_RUNPOD=1 sh despliegue/probar.sh TU-DOMINIO`
+
+`sh despliegue/runpod.sh ver` muestra qué hay configurado, nunca la llave.
+`sh despliegue/habilitar.sh correo --gpu 3600` cambia el presupuesto diario de GPU de una persona.
+
 ## Lo que este despliegue no hace todavía
 
-- El servicio no habla todavía con plataformas de IA: sólo corre la receta de prueba `eco`.
+- Con Runpod sólo está la receta de prueba `eco-gpu`. Las recetas reales (video2mesh) están por escribirse.
 - No manda correos: las invitaciones y el cambio de contraseña olvidada se resuelven por el administrador.
 - No hace respaldos automáticos.
 - No limita la cantidad de pedidos por minuto; contra un ataque grande, la protección es la del proveedor.

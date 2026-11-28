@@ -155,7 +155,8 @@ Las capacidades del perfil de un usuario son, en la práctica, la lista de recet
 
 ### Adaptadores
 
-Todos cumplen la misma interfaz: `enviar → id`, `estado(id)`, `cancelar(id)`.
+Los que mandan el trabajo a otra máquina cumplen la misma interfaz: `enviar → id`, `consultar(id)`, `cancelar(id)`.
+`local` corre el trabajo dentro del propio servidor.
 
 | Adaptador | Para qué |
 |---|---|
@@ -180,8 +181,14 @@ receta declara. Es la parte más delicada, porque es una vía de escritura abier
 - el nombre del archivo lo pone el servidor, tomado de la receta;
 - cada salida tiene tamaño máximo y se completa una sola vez.
 
-Storage de Supabase puede firmar enlaces de subida y de bajada con vencimiento. Queda por comprobar si alcanzan
-para estas tres reglas o si el servicio tiene que emitir los suyos.
+**Los enlaces los emite el propio servicio**, no Storage: los enlaces de subida firmados de Storage vencen a los
+60 segundos en la versión autoalojada y no permiten limitar el tamaño por receta. Son
+`/ockham/v1/enlaces/<secreto>/entrada/<n>` y `/ockham/v1/enlaces/<secreto>/salida/<nombre>`. El secreto se genera
+al azar para cada trabajo, en la base queda sólo su huella, no se escribe en los registros y se borra al terminar
+el trabajo. La máquina que procesa no recibe ninguna llave: ni la de Storage ni la de un usuario.
+
+El contrato con esa máquina (qué recibe y qué devuelve) está en
+[`../plataformas/runpod/README.md`](../plataformas/runpod/README.md).
 
 ### Estados de un trabajo
 
@@ -195,6 +202,7 @@ arranque en frío) → `running` → `collecting` (se comprueban los archivos qu
   pedido y leer la respuesta, al volver **no lo reenvía**: lo marca como fallido con causa desconocida. Es la única
   forma de no pagar dos veces.
 - **Al arrancar**, el servicio repasa todos los trabajos no terminados y consulta su estado en la plataforma.
+  Probado: reiniciar el servicio con un trabajo corriendo no lo pierde ni lo envía de nuevo.
 - **Si el teléfono pierde un resultado**, lo vuelve a bajar: el servidor lo conserva hasta que venza la retención.
 
 ### Auditoría
@@ -219,7 +227,7 @@ borra sus archivos, no su línea, que sólo guarda hashes.
 | 1 | Base: despliegue repetible, usuarios por invitación, sesiones, archivos. | Escrita y probada en una máquina de desarrollo. Falta un servidor real. |
 | 2 | Navaja: interruptor, entrar con invitación, subir una captura. | Por hacer |
 | 3 | Servicio Ockham con el adaptador `local`: perfil, recetas, cola, auditoría. Sin GPU ni gasto. | Hecho y probado en una máquina de desarrollo |
-| 4 | Adaptador `runpod-serverless`, bóveda, presupuestos, enlaces de un trabajo. | Por hacer |
+| 4 | Adaptador `runpod-serverless`, presupuesto de GPU por usuario, enlaces de un trabajo, cancelación. | Hecho y probado contra un Runpod simulado. **Falta probarlo contra Runpod real.** La llave vive en el `.env` del servidor (sin bóveda aparte). |
 | 5 | Lo que el uso pida: correo, avisos al teléfono, adaptador `webhook`, modo protegido. | Por hacer |
 
 ## Decisiones
