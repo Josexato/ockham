@@ -48,7 +48,8 @@ La prueba de punta a punta, contra un servidor levantado, es [`../despliegue/pro
 ## Agregar una receta
 
 1. Escribir `recetas/<nombre>.json` con su título, el esquema de sus parámetros, cuántas entradas pide, qué
-   archivos produce y su tiempo máximo.
+   archivos produce y su tiempo máximo. En cada parámetro, `title` es el nombre que la app muestra en el
+   formulario y `description` la explicación debajo.
 2. Si es `local`, agregar su función en `adaptadores/local.py` y anotarla en `FUNCIONES`.
    Si es `runpod-serverless`, armar la imagen del endpoint con `plataformas/runpod/ockham_pod.py` (ver
    [`../plataformas/runpod/README.md`](../plataformas/runpod/README.md)). El identificador del endpoint no va en la

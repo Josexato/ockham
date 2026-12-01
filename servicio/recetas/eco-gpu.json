@@ -7,8 +7,8 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "nota": { "type": "string", "maxLength": 200, "description": "Un texto que vuelve tal cual en el informe." },
-      "espera_s": { "type": "integer", "minimum": 0, "maximum": 60, "description": "Segundos que espera antes de responder. Sirve para probar la cancelación." }
+      "nota": { "title": "Nota", "type": "string", "maxLength": 200, "description": "Un texto que vuelve tal cual en el informe." },
+      "espera_s": { "title": "Espera (segundos)", "type": "integer", "minimum": 0, "maximum": 60, "description": "Segundos que espera antes de responder. Sirve para probar la cancelación." }
     }
   },
   "entradas": { "minimo": 1, "maximo": 1 },

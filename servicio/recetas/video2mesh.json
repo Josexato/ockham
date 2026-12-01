@@ -7,17 +7,17 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "fotogramas": { "type": "integer", "minimum": 20, "maximum": 200, "description": "Cuántos fotogramas del video se usan. Por omisión 80." },
-      "inicio": { "type": "number", "minimum": 0, "maximum": 3600, "description": "Segundo del video donde empezar." },
-      "fin": { "type": "number", "minimum": 0, "maximum": 3600, "description": "Segundo del video donde terminar. Sirve para dejar afuera el momento en que el objeto se movió." },
-      "calidad": { "enum": ["baja", "media", "alta", "maxima"], "description": "Por omisión media. Más calidad tarda y cuesta más." },
-      "radio": { "type": "number", "minimum": 0.1, "maximum": 3, "description": "Tamaño del recorte, como fracción de la distancia de la cámara al objeto. Por omisión 0.6." },
-      "centro": { "enum": ["mira", "cercania"], "description": "Dónde se centra el recorte. Por omisión, donde apuntan las cámaras." },
-      "sin_recorte": { "type": "boolean", "description": "No recortar alrededor del objeto." },
-      "quitar_plano": { "type": "boolean", "description": "Quitar la mesa o el piso. Conviene con objetos chicos sobre una mesa." },
-      "caras": { "type": "integer", "minimum": 10000, "maximum": 2000000, "description": "Caras de la malla final. Por omisión 300000." },
-      "camara": { "enum": ["auto", "simple_radial", "simple_pinhole", "opencv"], "description": "Modelo de cámara. Por omisión se elige solo." },
-      "mascara": { "type": "boolean", "description": "Separar el objeto del fondo. Exige un fondo uniforme." }
+      "fotogramas": { "title": "Fotogramas", "type": "integer", "minimum": 20, "maximum": 200, "description": "Cuántos fotogramas del video se usan. Por omisión 80." },
+      "inicio": { "title": "Inicio (segundos)", "type": "number", "minimum": 0, "maximum": 3600, "description": "Segundo del video donde empezar." },
+      "fin": { "title": "Fin (segundos)", "type": "number", "minimum": 0, "maximum": 3600, "description": "Segundo del video donde terminar. Sirve para dejar afuera el momento en que el objeto se movió." },
+      "calidad": { "title": "Calidad", "enum": ["baja", "media", "alta", "maxima"], "description": "Por omisión media. Más calidad tarda y cuesta más." },
+      "radio": { "title": "Radio del recorte", "type": "number", "minimum": 0.1, "maximum": 3, "description": "Tamaño del recorte, como fracción de la distancia de la cámara al objeto. Por omisión 0.6." },
+      "centro": { "title": "Centro del recorte", "enum": ["mira", "cercania"], "description": "Dónde se centra el recorte. Por omisión, donde apuntan las cámaras." },
+      "sin_recorte": { "title": "Sin recorte", "type": "boolean", "description": "No recortar alrededor del objeto." },
+      "quitar_plano": { "title": "Quitar la mesa o el piso", "type": "boolean", "description": "Quitar la mesa o el piso. Conviene con objetos chicos sobre una mesa." },
+      "caras": { "title": "Caras de la malla", "type": "integer", "minimum": 10000, "maximum": 2000000, "description": "Caras de la malla final. Por omisión 300000." },
+      "camara": { "title": "Modelo de cámara", "enum": ["auto", "simple_radial", "simple_pinhole", "opencv"], "description": "Modelo de cámara. Por omisión se elige solo." },
+      "mascara": { "title": "Separar del fondo", "type": "boolean", "description": "Separar el objeto del fondo. Exige un fondo uniforme." }
     }
   },
   "entradas": { "minimo": 1, "maximo": 1 },
