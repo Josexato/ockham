@@ -102,5 +102,9 @@ docker push USUARIO/ockham-eco:1
 Después: crear en Runpod un endpoint serverless con esa imagen y seguir «Conectar Runpod» en
 [`../../despliegue/README.md`](../../despliegue/README.md).
 
-**Sin probar:** esta imagen no se armó ni se corrió en Runpod. El mismo código (`ockham_pod.py` y `eco.py`) sí se
-probó de punta a punta contra un Runpod simulado (`servicio/pruebas/runpod_simulado.py`).
+**Probado en Runpod real** (endpoint serverless de CPU, imagen publicada por el flujo de GitHub Actions): trabajo
+completo, descarga del resultado y cancelación, con `OCKHAM_PROBAR_RUNPOD=1 sh despliegue/probar.sh`. El mismo
+código también corre contra un Runpod simulado (`servicio/pruebas/runpod_simulado.py`).
+
+Al crear el endpoint en Runpod hay que elegir la opción de imagen de Docker (no la de repositorio de GitHub) y el
+tipo «Queue». Lo que pide `runpod.sh endpoint` es el identificador del endpoint, no su nombre.

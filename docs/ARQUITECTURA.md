@@ -227,7 +227,7 @@ borra sus archivos, no su línea, que sólo guarda hashes.
 | 1 | Base: despliegue repetible, usuarios por invitación, sesiones, archivos. | Escrita y probada en una máquina de desarrollo. Falta un servidor real. |
 | 2 | Navaja: interruptor, entrar con invitación, subir una captura. | Por hacer |
 | 3 | Servicio Ockham con el adaptador `local`: perfil, recetas, cola, auditoría. Sin GPU ni gasto. | Hecho y probado en una máquina de desarrollo |
-| 4 | Adaptador `runpod-serverless`, presupuesto de GPU por usuario, enlaces de un trabajo, cancelación. | Hecho y probado contra un Runpod simulado. **Falta probarlo contra Runpod real.** La llave vive en el `.env` del servidor (sin bóveda aparte). |
+| 4 | Adaptador `runpod-serverless`, presupuesto de GPU por usuario, enlaces de un trabajo, cancelación. | Hecho. Probado contra un Runpod simulado y, con la receta `eco-gpu`, contra Runpod real (trabajo completo y cancelación). La llave vive en el `.env` del servidor (sin bóveda aparte). |
 | 5 | Lo que el uso pida: correo, avisos al teléfono, adaptador `webhook`, modo protegido. | Por hacer |
 
 ## Decisiones
