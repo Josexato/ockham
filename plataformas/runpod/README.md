@@ -69,6 +69,9 @@ docker build -f video2mesh/Dockerfile -t ghcr.io/josexato/video2mesh-ockham:0.1.
 docker push ghcr.io/josexato/video2mesh-ockham:0.1.3-1
 ```
 
+**El paquete nace público** y lleva todo video2mesh: pasarlo a privado en GitHub apenas se publica (Packages →
+`ockham-video2mesh` → Package settings → Change visibility).
+
 En Runpod: endpoint serverless con esa imagen, la credencial de registro que ya existe para GHCR, una GPU de 24 GB
 y **tiempo máximo de ejecución de al menos 60 minutos**. En el servidor:
 `sudo sh despliegue/runpod.sh endpoint video2mesh <id>`.
@@ -79,8 +82,8 @@ Lo que hay que saber:
   trabajo: para más, `sudo sh despliegue/habilitar.sh correo --gpu 7200`.
 - El veredicto no trae una medida de calidad, porque `video2mesh` no la entrega: remite a `registro.txt` y copia
   los avisos del proceso entre los supuestos.
-- **Sin probar:** la imagen no se armó (es privada) y el handler no corrió en Runpod. Se probó la lógica con un
-  `video2mesh` de mentira: argumentos, salidas, avisos y errores.
+- La imagen se arma con el flujo de GitHub Actions (probado). **Sin probar:** el handler corriendo en Runpod. La
+  lógica se probó con un `video2mesh` de mentira: argumentos, salidas, avisos y errores.
 
 ## El endpoint de prueba: `eco`
 

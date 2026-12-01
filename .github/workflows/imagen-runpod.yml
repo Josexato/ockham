@@ -4,6 +4,10 @@
 # publicada no debe cambiar de contenido sin que alguien lo decida.
 #
 # Publica  ghcr.io/<dueño>/ockham-<endpoint>:<etiqueta>
+#
+# OJO: la primera vez que se publica un paquete queda PÚBLICO (el repositorio lo es). Si la imagen lleva código
+# que no es público, hay que pasarlo a privado en GitHub apenas termina. Las etiquetas siguientes conservan la
+# visibilidad que tenga el paquete.
 name: Imagen para Runpod
 
 on:
@@ -63,6 +67,9 @@ jobs:
             echo "Imagen publicada: \`$IMAGEN\`"
             echo
             echo "Siguiente paso: crear en Runpod un endpoint serverless con esa imagen."
-            echo "Si el paquete quedó privado, hacerlo público en GitHub (Packages → el paquete → Package settings)"
-            echo "o darle a Runpod una credencial de registro."
+            echo
+            echo "**Atención: un paquete nuevo nace PÚBLICO**, porque este repositorio es público. Cualquiera puede"
+            echo "bajar la imagen. Si contiene algo que no se quiere publicar (video2mesh, por ejemplo), hacerlo"
+            echo "privado ahora: Packages → el paquete → Package settings → Change visibility, y darle a Runpod"
+            echo "una credencial de registro."
           } >> "$GITHUB_STEP_SUMMARY"
