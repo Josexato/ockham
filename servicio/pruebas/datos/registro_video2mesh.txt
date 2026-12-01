@@ -1,0 +1,33 @@
+[09:10:32] CPUs asignadas: 16 de 256 visibles; se limitan los hilos.
+[09:10:32] COLMAP: /usr/local/bin/colmap
+[09:10:32] == 1/7 Extrayendo fotogramas
+[09:10:32] Video: 902 fotogramas, 30.0 fps, 30.1 s. Tramo 0.0-30.1 s; se tomaran 80.
+[09:10:38] Guardados 80 fotogramas en /tmp/tmpp9ftcfrb/malla/images (nitidez mediana 1004).
+[09:10:38] == 2/7 Detectando caracteristicas (camara SIMPLE_RADIAL)
+[09:10:38] $ colmap feature_extractor
+[09:10:41] == 3/7 Emparejando fotogramas
+[09:10:41] $ colmap exhaustive_matcher
+[09:10:52] == 4/7 Reconstruyendo poses de camara (SfM)
+[09:10:52] $ colmap mapper
+[09:15:28] $ colmap model_converter
+[09:15:29] Camara SIMPLE_RADIAL: 80/80 fotogramas registrados.
+[09:15:29] Modelo elegido: 0 con 80/80 fotogramas registrados.
+[09:15:29] == 5/7 Nube densa (PatchMatch Stereo, GPU)
+[09:15:29] $ colmap image_undistorter
+[09:15:30] $ colmap patch_match_stereo
+[09:32:26] $ colmap stereo_fusion
+[09:32:39] == 6/7 Aislando el objeto
+[09:32:39] Recorte esferico: 524059 de 547407 puntos (radio 2.267).
+[09:32:41] Puntos sueltos descartados: 18795 (3.6%); quedan 505264.
+[09:32:41] == 7/7 Generando malla (Poisson)
+[09:32:42] $ colmap poisson_mesher
+[09:33:14] Malla Poisson: 1245084 vertices, 2476484 caras.
+[09:38:53] Conservada la pieza mas grande de 1203 (2199231 caras).
+[09:38:56] Simplificada a 299999 caras.
+[09:38:56] Exportada: /tmp/tmpp9ftcfrb/malla/malla.glb
+[09:38:56] Exportada: /tmp/tmpp9ftcfrb/malla/malla.ply
+[09:38:56] Listo en 28.4 min.
+
+Mallas generadas:
+  /tmp/tmpp9ftcfrb/malla/malla.glb
+  /tmp/tmpp9ftcfrb/malla/malla.ply

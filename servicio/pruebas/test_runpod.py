@@ -122,7 +122,7 @@ def test_video2mesh_arma_los_argumentos_y_explica_sus_fallas(tmp_path: Path, mon
         'if [ -n "$FALLA" ]; then echo "ERROR: Quedaron muy pocos puntos tras el recorte." >&2; exit 1; fi\n'
         'mkdir -p "$3"; echo glb > "$3/malla.glb"; echo ply > "$3/malla.ply"\n'
         'echo \'{"radio": 0.6}\' > "$3/crop.json"\n'
-        'echo "AVISO: menos de la mitad de los fotogramas"\n'
+        'echo "[09:15:29] AVISO: menos de la mitad de los fotogramas"\n'
     )
     falso.chmod(0o755)
     monkeypatch.setattr(trabajo, "COMANDO", str(falso))
@@ -130,9 +130,40 @@ def test_video2mesh_arma_los_argumentos_y_explica_sus_fallas(tmp_path: Path, mon
     salidas.mkdir()
     veredicto = trabajo.video2mesh(parametros, [tmp_path / "lima.mp4"], salidas)
     assert {p.name for p in salidas.iterdir()} == set(receta.salidas)
-    assert veredicto["elegido"]["crop"] == {"radio": 0.6}
     assert any("menos de la mitad" in s for s in veredicto["supuestos"])
+    assert veredicto["elegido"]["parametros_pedidos"] == parametros
+    assert veredicto["elegido"]["disco_usado_gb"] >= 0
 
     monkeypatch.setenv("FALLA", "1")
     with pytest.raises(ockham_pod.Rechazo, match="muy pocos puntos"):
         trabajo.video2mesh(parametros, [tmp_path / "lima.mp4"], salidas)
+
+
+def test_el_veredicto_de_video2mesh_sale_de_su_registro() -> None:
+    sys.path.insert(0, str(RAIZ.parent / "plataformas" / "runpod" / "video2mesh"))
+    import trabajo
+
+    # El registro de una corrida real en Runpod.
+    texto = (RAIZ / "pruebas" / "datos" / "registro_video2mesh.txt").read_text(encoding="utf-8")
+    datos, avisos, errores = trabajo.leer_registro(texto)
+    assert avisos == [] and errores == []
+    v = trabajo.veredicto({}, datos, avisos)
+    e = v["elegido"]
+    assert e["fotogramas_ubicados"] == "80 de 80" and e["camara"] == "SIMPLE_RADIAL"
+    assert e["nitidez_mediana"] == 1004 and e["caras"] == 299999 and e["minutos"] == 28.4
+    assert e["caras_antes_de_limpiar"] == 2476484 and e["piezas_sueltas_descartadas"] == 1202
+    assert "_ubicados" not in e and "parametros_pedidos" not in e
+    assert "80 de los 80" in v["porque"]
+    # Con los valores por omisión no se quitó el plano: se ofrece como alternativa.
+    assert [a["opcion"] for a in v["alternativas"]][0] == "Quitar la mesa o el piso"
+    assert leer_veredicto({"veredicto": v}) == v  # el servidor lo acepta tal cual
+
+    # Fotogramas sin ubicar y avisos pasan a los supuestos; lo ya pedido no se ofrece como alternativa.
+    otro = texto.replace("80/80 fotogramas registrados", "57/80 fotogramas registrados")
+    otro += "[09:15:29] AVISO: menos de la mitad de los fotogramas quedo registrada\n"
+    datos, avisos, _ = trabajo.leer_registro(otro)
+    v = trabajo.veredicto({"quitar_plano": True, "fin": 20, "calidad": "alta"}, datos, avisos)
+    assert any("23 fotogramas sin ubicar" in s for s in v["supuestos"])
+    assert any("Aviso del proceso" in s for s in v["supuestos"])
+    assert v["alternativas"] == []
+    assert trabajo.leer_registro("[09:00:00] ERROR: No se pudo abrir el video\n")[2] == ["No se pudo abrir el video"]
